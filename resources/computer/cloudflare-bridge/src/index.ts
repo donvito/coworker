@@ -100,6 +100,7 @@ export class CoworkerComputer extends DurableObject<Env> {
 	/** Bumped on deletion so a snapshot that was already being taken is not written back. */
 	private generation = 0;
 	private lastUsedSaved = 0;
+	private lastUsed = 0;
 
 	private async saveSnapshot(): Promise<void> {
 		const generation = this.generation;
@@ -111,6 +112,7 @@ export class CoworkerComputer extends DurableObject<Env> {
 	/** Record that the app used the computer; kept in storage because this object can be reloaded. */
 	private async used(): Promise<void> {
 		const now = Date.now();
+		this.lastUsed = now;
 		if (now - this.lastUsedSaved < 60_000) return;
 		this.lastUsedSaved = now;
 		await this.ctx.storage.put("lastUsed", now);
@@ -121,11 +123,16 @@ export class CoworkerComputer extends DurableObject<Env> {
 		const lastUsed = (await this.ctx.storage.get<number>("lastUsed")) ?? 0;
 		if (Date.now() - lastUsed >= INACTIVITY_TIMEOUT_MS) {
 			// Nobody has used the computer: save its files, then stop paying for it.
+			const checked = Date.now();
 			await this.saveSnapshot();
-			await this.container.destroy();
-			return;
+			// The app may have come back while the snapshot was being taken.
+			if (this.lastUsed < checked) {
+				await this.container.destroy();
+				return;
+			}
+		} else {
+			await this.saveSnapshot().catch(() => undefined);
 		}
-		await this.saveSnapshot().catch(() => undefined);
 		await this.ctx.storage.setAlarm(Date.now() + SNAPSHOT_INTERVAL_MS);
 	}
 
