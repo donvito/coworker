@@ -63,6 +63,7 @@ See the [terminal guide](docs/cli.md).
 - [Screenshots](docs/screenshots.md)
 - [Features](docs/features.md)
 - [Memory](docs/memory.md)
+- [Shared computer](docs/computer.md)
 - [Terminal and headless mode](docs/cli.md)
 - [Development](docs/development.md)
 - [Data and security](docs/security.md)
