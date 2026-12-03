@@ -59,6 +59,8 @@ export function ComputerDesktop({
           setLink("connected");
         });
         client.addEventListener("disconnect", () => {
+          // noVNC logs an error when a closed session is disconnected again.
+          client = null;
           if (cancelled) return;
           rfb.current = null;
           setLink("disconnected");

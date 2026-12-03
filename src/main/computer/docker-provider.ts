@@ -79,6 +79,8 @@ function docker(
       }
       resolve({ code: code ?? 1, stdout: Buffer.concat(stdout), stderr, timedOut });
     });
+    // Docker may close its input early (for example when a write is refused); the exit code reports it.
+    child.stdin.on("error", () => undefined);
     if (options.input) child.stdin.end(options.input);
     else child.stdin.end();
   });
@@ -168,7 +170,7 @@ class DockerComputer implements ComputerHandle {
   }
 
   async screenshot(): Promise<Buffer> {
-    return Buffer.from(await this.x11.screenshotBase64(), "base64");
+    return this.x11.screenshot((path) => this.readFile(path));
   }
 
   moveMouse(x: number, y: number) {
@@ -320,7 +322,7 @@ export class DockerProvider implements SandboxProvider {
 
   async destroy(_context: ProviderContext, ref: ComputerSessionRef): Promise<void> {
     if (!ref.container) return;
-    await docker(["rm", "-f", ref.container], { timeoutMs: 60_000 });
-    await docker(["volume", "rm", "-f", `${ref.container}-workspace`], { timeoutMs: 60_000 });
+    await dockerOk(["rm", "-f", ref.container], { timeoutMs: 60_000 });
+    await dockerOk(["volume", "rm", "-f", `${ref.container}-workspace`], { timeoutMs: 60_000 });
   }
 }

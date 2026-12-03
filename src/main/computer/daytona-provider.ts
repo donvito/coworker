@@ -26,12 +26,30 @@ import {
 const modifiers = new Set(["ctrl", "alt", "shift", "cmd"]);
 const modifierAliases: Record<string, string> = { control: "ctrl", meta: "cmd", super: "cmd", win: "cmd" };
 
+/** Daytona desktops start only at these sizes. */
+const daytonaResolutions = [
+  { width: 1024, height: 768 },
+  { width: 1280, height: 720 },
+  { width: 1920, height: 1080 },
+];
+
+export function nearestDaytonaResolution(wanted: { width: number; height: number }) {
+  return daytonaResolutions.reduce((best, option) =>
+    Math.abs(option.width - wanted.width) + Math.abs(option.height - wanted.height) <
+    Math.abs(best.width - wanted.width) + Math.abs(best.height - wanted.height)
+      ? option
+      : best,
+  );
+}
+
 class DaytonaComputer implements ComputerHandle {
   constructor(
     private readonly root: DaytonaRoot,
     private readonly sandbox: Sandbox,
     readonly ref: ComputerSessionRef,
   ) {}
+
+  resolution?: { width: number; height: number };
 
   async exec(command: string, options: ExecOptions = {}): Promise<ComputerCommandResult> {
     const cwd = options.cwd ?? workspacePath;
@@ -233,8 +251,18 @@ export class DaytonaProvider implements SandboxProvider {
       }
       if (!sandbox) throw new Error("Daytona did not return a sandbox");
       context.onProgress("Starting the desktop…");
-      await sandbox.computerUse.start({ resolution: settings.resolution });
-      return new DaytonaComputer(root, sandbox, { sandboxId: sandbox.id });
+      const resolution = nearestDaytonaResolution(settings.resolution);
+      try {
+        await sandbox.computerUse.start({ resolution });
+      } catch (error) {
+        // A desktop that is already running keeps its size; anything else is a real failure.
+        if (!/conflict|already|409/i.test(errorMessage(error))) throw error;
+      }
+      const computer = new DaytonaComputer(root, sandbox, { sandboxId: sandbox.id });
+      const actual = await sandbox.computerUse.display.info().catch(() => null);
+      const primary = actual?.displays?.[0];
+      computer.resolution = primary?.width && primary?.height ? { width: primary.width, height: primary.height } : resolution;
+      return computer;
     } catch (error) {
       await root.close().catch(() => undefined);
       throw error;

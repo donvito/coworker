@@ -3,6 +3,7 @@ import type { ComputerCapabilities, ComputerCommandResult, ComputerFileEntry } f
 import {
   clipOutput,
   errorMessage,
+  shellQuote,
   workspacePath,
   type ComputerHandle,
   type ComputerSessionRef,
@@ -107,12 +108,18 @@ class E2BComputer implements ComputerHandle {
   async pressKeys(keys: string[]): Promise<void> {
     for (const key of keys) {
       const parts = key.split("+").map((part) => part.trim()).filter(Boolean);
+      // The SDK builds an xdotool command line from these names.
+      if (!parts.length || parts.some((part) => !/^[A-Za-z0-9_]+$/.test(part))) throw new Error(`Unsupported key: ${key}`);
       await this.sandbox.press(parts.length > 1 ? parts : parts[0]!);
     }
   }
 
-  openUrl(url: string) {
-    return this.sandbox.open(url);
+  async openUrl(url: string): Promise<void> {
+    await this.sandbox.commands.run(`xdg-open ${shellQuote(url)} >/dev/null 2>&1`, {
+      background: true,
+      envs: { DISPLAY: this.sandbox.display },
+      timeoutMs: 0,
+    });
   }
 
   /** (Re)start the VNC stream so this app run knows its one-time password. */

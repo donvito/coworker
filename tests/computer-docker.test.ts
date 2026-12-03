@@ -49,6 +49,8 @@ describe.skipIf(!enabled)("docker computer (real container)", () => {
     });
     expect(shot.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
     expect(shot.length).toBeGreaterThan(1000);
+    // A complete PNG ends with its IEND chunk; a clipped transfer would not.
+    expect(shot.subarray(-8).toString("hex")).toBe("49454e44ae426082");
 
     // The local tunnel reaches a VNC server that asks for authentication.
     const connection = await manager.desktopConnection();

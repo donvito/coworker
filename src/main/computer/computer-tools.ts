@@ -2,6 +2,7 @@ import { readFile, stat, writeFile } from "node:fs/promises";
 import { posix } from "node:path";
 import { z } from "zod";
 import { resolveWorkspacePath } from "@main/tools/workspace-path";
+import { resolveWorkspaceOutputPath } from "@main/tools/workspace-text";
 import type { ComputerManager } from "./computer-manager";
 import { workspacePath, type ComputerHandle } from "./provider";
 
@@ -255,11 +256,15 @@ export async function executeComputerTool(
       const args = computerToolSchemas[toolName].parse(rawArgs);
       const source = absolute(args.computerPath);
       const relative = args.workspacePath ?? posix.basename(source);
-      const target = await resolveWorkspacePath(context.coworkerWorkspacePath, relative, { createParent: true });
+      // Saved context files change only through a reviewed text edit, and earlier files are never replaced.
+      const target = await resolveWorkspaceOutputPath(context.coworkerWorkspacePath, relative);
       return manager.use(taskId, coworkerId, async (handle) => {
         const data = await handle.readFile(source);
         if (data.length > maximumTransferBytes) throw new Error("Files larger than 100 MB cannot be downloaded");
-        await writeFile(target, data);
+        await writeFile(target, data, { flag: "wx" }).catch((error: NodeJS.ErrnoException) => {
+          if (error.code === "EEXIST") throw new Error(`${relative} already exists in the workspace. Choose another workspacePath.`);
+          throw error;
+        });
         return { workspacePath: relative, filePath: target, bytes: data.length };
       });
     }

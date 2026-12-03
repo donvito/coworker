@@ -10,6 +10,15 @@ interface Env {
 const DESKTOP_PORT = 6080;
 const AGENT_PORT = 6090;
 const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+const SNAPSHOT_INTERVAL_MS = 10 * 60 * 1000;
+
+/** A copy of the request for the sandbox, without the bridge's own credentials. */
+function forSandbox(target: string, request: Request): Request {
+	const inner = new Request(target, request);
+	inner.headers.delete("Authorization");
+	inner.headers.delete("X-Coworker-Instance");
+	return inner;
+}
 
 function json(value: unknown, status = 200): Response {
 	return Response.json(value, { status });
@@ -82,8 +91,21 @@ export class CoworkerComputer extends DurableObject<Env> {
 			);
 			await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
 		}
+		// Cloudflare may stop an idle sandbox without telling us, so save its files regularly.
+		await this.ctx.storage.setAlarm(Date.now() + SNAPSHOT_INTERVAL_MS);
 		if (!(await this.waitForAgent())) return json({ error: "The desktop did not start in time" }, 504);
 		return json({ ok: true, running: true });
+	}
+
+	private async saveSnapshot(): Promise<void> {
+		const snapshot = await this.container.snapshotContainer({ name: "coworker-computer" });
+		await this.ctx.storage.put("snapshot", snapshot);
+	}
+
+	async alarm(): Promise<void> {
+		if (!this.container.running) return;
+		await this.saveSnapshot().catch(() => undefined);
+		await this.ctx.storage.setAlarm(Date.now() + SNAPSHOT_INTERVAL_MS);
 	}
 
 	async fetch(request: Request): Promise<Response> {
@@ -104,13 +126,13 @@ export class CoworkerComputer extends DurableObject<Env> {
 				case "/stop": {
 					// Memory and processes are lost; the filesystem is kept as a snapshot.
 					if (this.container.running) {
-						const snapshot = await this.container.snapshotContainer({ name: "coworker-computer" });
-						await this.ctx.storage.put("snapshot", snapshot);
+						await this.saveSnapshot();
 						await this.container.destroy();
 					}
 					return json({ ok: true, running: false });
 				}
 				case "/destroy":
+					await this.ctx.storage.deleteAlarm();
 					if (this.container.running) await this.container.destroy();
 					await this.ctx.storage.delete("snapshot");
 					return json({ ok: true, running: false });
@@ -119,11 +141,11 @@ export class CoworkerComputer extends DurableObject<Env> {
 			if (url.pathname === "/desktop") {
 				return await this.container
 					.getTcpPort(DESKTOP_PORT)
-					.fetch(new Request("http://container/websockify", request));
+					.fetch(forSandbox("http://container/websockify", request));
 			}
 			if (url.pathname.startsWith("/agent/")) {
 				const target = `http://container${url.pathname.slice("/agent".length)}${url.search}`;
-				return await this.container.getTcpPort(AGENT_PORT).fetch(new Request(target, request));
+				return await this.container.getTcpPort(AGENT_PORT).fetch(forSandbox(target, request));
 			}
 			return json({ error: "Not found" }, 404);
 		} catch (error) {

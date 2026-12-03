@@ -349,6 +349,20 @@ describe("computer tools through the tool gateway", () => {
     expect(await readFile(join(workspacePath, "a.txt"), "utf8")).toBe("Sensitive file body");
     expect(database.listArtifacts().some((artifact) => artifact.filePath.endsWith("a.txt"))).toBe(true);
 
+    // A download never replaces an existing workspace file or a saved context file.
+    providers.docker.files.set("/workspace/notes/a.txt", Buffer.from("replaced"));
+    const again = await request("computer.download_file", { computerPath: "notes/a.txt" }).then(
+      (outcome) => outcome.kind,
+      () => "failed",
+    );
+    expect(again).not.toBe("completed");
+    expect(await readFile(join(workspacePath, "a.txt"), "utf8")).toBe("Sensitive file body");
+    const memory = await request("computer.download_file", { computerPath: "notes/a.txt", workspacePath: "MEMORY.md" }).then(
+      (outcome) => outcome.kind,
+      () => "failed",
+    );
+    expect(memory).not.toBe("completed");
+
     // Uploads cannot read outside the coworker's workspace.
     const escaped = await request("computer.upload_file", { workspacePath: "../../../etc/passwd" }).then(
       (outcome) => outcome.kind,
@@ -404,5 +418,28 @@ describe("desktop proxy", () => {
       socket.on("error", () => resolve(true));
     });
     expect(rejected).toBe(true);
+  });
+});
+
+describe("provider safeguards", () => {
+  it("picks a desktop size Daytona supports", async () => {
+    const { nearestDaytonaResolution } = await import("@main/computer/daytona-provider");
+    expect(nearestDaytonaResolution({ width: 1280, height: 800 })).toEqual({ width: 1280, height: 720 });
+    expect(nearestDaytonaResolution({ width: 1920, height: 1080 })).toEqual({ width: 1920, height: 1080 });
+  });
+
+  it("refuses to send the Cloudflare bridge token over plain HTTP to a remote host", async () => {
+    const { CloudflareProvider } = await import("@main/computer/cloudflare-provider");
+    const provider = new CloudflareProvider();
+    const context = (bridgeUrl: string) =>
+      ({
+        instanceId: "i",
+        apiKey: "token",
+        onProgress: () => undefined,
+        settings: { bridgeUrl, resolution: { width: 1280, height: 800 } },
+      }) as never;
+    const result = await provider.test(context("http://bridge.example.com"));
+    expect(result).toMatchObject({ ok: false });
+    expect(result.message).toContain("https://");
   });
 });

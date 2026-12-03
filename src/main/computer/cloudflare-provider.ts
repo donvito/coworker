@@ -21,7 +21,17 @@ class Bridge {
     private readonly token: string,
     private readonly instanceId: string,
   ) {
-    if (!/^https?:\/\//.test(url)) throw new Error("Enter the bridge Worker URL in Settings → Computer");
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new Error("Enter the bridge Worker URL in Settings → Computer");
+    }
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+    // The bridge token and the desktop stream must not cross the network unencrypted.
+    if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && local)) {
+      throw new Error("The bridge Worker URL must start with https:// (http:// is allowed only for localhost)");
+    }
     this.base = url.replace(/\/+$/, "");
   }
 
@@ -103,7 +113,7 @@ class CloudflareComputer implements ComputerHandle {
   }
 
   async screenshot(): Promise<Buffer> {
-    return Buffer.from(await this.x11.screenshotBase64(), "base64");
+    return this.x11.screenshot((path) => this.readFile(path));
   }
 
   moveMouse(x: number, y: number) {
@@ -181,7 +191,10 @@ export class CloudflareProvider implements SandboxProvider {
     return new CloudflareComputer(bridge, { bridgeUrl: context.settings.bridgeUrl, instance: context.instanceId });
   }
 
-  async destroy(context: ProviderContext): Promise<void> {
-    await this.bridge(context).json("/destroy", {}, 120_000);
+  async destroy(context: ProviderContext, ref: ComputerSessionRef): Promise<void> {
+    if (!context.apiKey) throw new Error("Enter the bridge token in Settings → Computer");
+    // Delete on the bridge that holds this computer, even if the setting now points elsewhere.
+    const bridge = new Bridge(ref.bridgeUrl || context.settings.bridgeUrl, context.apiKey, ref.instance || context.instanceId);
+    await bridge.json("/destroy", {}, 120_000);
   }
 }

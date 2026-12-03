@@ -64,9 +64,15 @@ export class X11Driver {
     return result.stdout;
   }
 
-  async screenshotBase64(): Promise<string> {
+  /** Capture the screen; `readFile` fetches the image without the command-output limit. */
+  async screenshot(readFile: (path: string) => Promise<Buffer>): Promise<Buffer> {
     const file = `/tmp/coworker-shot-${Date.now()}.png`;
-    return this.run(`scrot --pointer --overwrite ${file} && base64 -w0 ${file}; rm -f ${file}`, 30_000);
+    await this.run(`scrot --pointer --overwrite ${file}`, 30_000);
+    try {
+      return await readFile(file);
+    } finally {
+      await this.exec(`rm -f ${file}`, { timeoutMs: 10_000 }).catch(() => undefined);
+    }
   }
 
   async moveMouse(x: number, y: number): Promise<void> {

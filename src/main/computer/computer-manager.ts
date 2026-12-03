@@ -166,7 +166,7 @@ export class ComputerManager {
       control: this.userControl ? "user" : this.owner ? "agent" : "idle",
       activeCoworkerId: this.owner?.coworkerId ?? null,
       queuedCoworkerIds: [...new Set(this.waiters.map((waiter) => waiter.coworkerId))],
-      resolution: settings.resolution,
+      resolution: this.handle?.resolution ?? settings.resolution,
       workspacePath,
       otherComputers: [...this.sessions.keys()].filter((provider) => provider !== settings.provider),
       credentialConfigured:
@@ -235,6 +235,9 @@ export class ComputerManager {
   }
 
   /** Lifecycle changes run one at a time; callers of the same change share it. */
+  /** Commands and file transfers in flight; the computer is not idle while any run. */
+  private busy = 0;
+
   private serialize<T>(work: () => Promise<T>): Promise<T> {
     const run = (this.transition ?? Promise.resolve()).catch(() => undefined).then(work);
     const tracked: Promise<unknown> = run
@@ -355,7 +358,7 @@ export class ComputerManager {
   private async stopWhenIdle(): Promise<void> {
     const minutes = this.getSettings().idleTimeoutMinutes;
     if (!this.handle || this.transition) return;
-    if (this.userControl || this.owner || this.proxy.viewers > 0) this.touch();
+    if (this.userControl || this.owner || this.busy > 0 || this.proxy.viewers > 0) this.touch();
     if (minutes > 0 && Date.now() - this.lastActivity >= minutes * 60_000) {
       await this.stop().catch(() => undefined);
       return;
@@ -511,7 +514,14 @@ export class ComputerManager {
   /** Shell and file work does not need the desktop and may run concurrently. */
   async use<T>(taskId: string, coworkerId: string, action: (handle: ComputerHandle) => Promise<T>): Promise<T> {
     this.requireGrant(taskId, coworkerId);
-    return action(await this.running());
+    const handle = await this.running();
+    this.busy += 1;
+    try {
+      return await action(handle);
+    } finally {
+      this.busy -= 1;
+      this.touch();
+    }
   }
 
   async shutdown(): Promise<void> {

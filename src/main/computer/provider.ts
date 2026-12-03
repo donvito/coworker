@@ -37,6 +37,8 @@ export interface ProviderContext {
 /** A running computer. Every method may throw when the computer is unreachable. */
 export interface ComputerHandle {
   readonly ref: ComputerSessionRef;
+  /** Actual screen size when the provider could not honor the requested one. */
+  readonly resolution?: { width: number; height: number };
   exec(command: string, options?: ExecOptions): Promise<ComputerCommandResult>;
   readFile(path: string): Promise<Buffer>;
   writeFile(path: string, data: Buffer): Promise<void>;
