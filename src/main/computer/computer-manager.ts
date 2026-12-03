@@ -259,8 +259,17 @@ export class ComputerManager {
         if (computerProviderNeedsCredential(settings.provider) && !context.apiKey) {
           throw new Error("Add the provider credential in Settings → Computer first");
         }
+        // Without somewhere safe to keep the session reference the computer could not be found again.
+        const probe = `${sessionKey(settings.provider)}:probe`;
+        await this.options.credentials.set(probe, "1");
+        await this.options.credentials.delete(probe).catch(() => undefined);
         const handle = await this.provider.start(context, this.sessions.get(settings.provider) ?? null);
-        await this.saveSession(settings.provider, handle.ref);
+        try {
+          await this.saveSession(settings.provider, handle.ref);
+        } catch (error) {
+          await handle.stop().catch(() => undefined);
+          throw error;
+        }
         await handle
           .exec(
             `mkdir -p ${workspacePath} 2>/dev/null || (sudo mkdir -p ${workspacePath} && sudo chown "$(id -u):$(id -g)" ${workspacePath})`,

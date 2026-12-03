@@ -164,6 +164,17 @@ describe("shared computer manager", () => {
     expect(providers.e2b.starts).toEqual([null, { id: "e2b-1" }]);
   });
 
+  it("does not create a computer when the session reference cannot be stored", async () => {
+    const { manager, providers, credentials } = createManager();
+    await manager.updateSettings({ enabled: true });
+    credentials.set = async () => {
+      throw new Error("Secure credential storage is not available on this computer");
+    };
+    await expect(manager.start()).rejects.toThrow("Secure credential storage");
+    expect(providers.docker.starts).toHaveLength(0);
+    expect(manager.state().status).toBe("error");
+  });
+
   it("never destroys a computer when the provider changes", async () => {
     const { manager, providers } = createManager();
     await manager.initialize();
