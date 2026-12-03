@@ -1,0 +1,4 @@
+#!/bin/sh
+# Chromium cannot use its own sandbox inside an unprivileged container.
+exec chromium --no-sandbox --no-first-run --no-default-browser-check \
+  --disable-dev-shm-usage --password-store=basic "$@"

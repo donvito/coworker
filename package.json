@@ -63,6 +63,13 @@
         ]
       },
       {
+        "from": "resources/computer",
+        "to": "computer",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
         "from": "skills",
         "to": "skills",
         "filter": [
@@ -145,8 +152,11 @@
     "@ag-ui/client": "^0.0.57",
     "@ag-ui/core": "^0.0.57",
     "@copilotkit/react-core": "^1.69.0",
+    "@daytona/sdk": "^2.7.0",
+    "@e2b/desktop": "^2.5.0",
     "@earendil-works/pi-agent-core": "^1.0.0",
     "@earendil-works/pi-ai": "^1.0.0",
+    "@novnc/novnc": "^1.7.0",
     "@sinclair/typebox": "^0.34.52",
     "archiver": "^8.0.0",
     "cron-parser": "^5.10.0",
@@ -165,6 +175,7 @@
     "rxjs": "7.8.1",
     "semver": "^7.8.5",
     "unpdf": "^1.8.1",
+    "ws": "^8.21.3",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -175,6 +186,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@types/semver": "^7",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^5.2.0",
     "drizzle-kit": "1.0.0-rc.4",
     "electron": "^43.4.1",

@@ -1,0 +1,133 @@
+// Bridge between the Coworker desktop app and one Cloudflare sandbox.
+// Every request must carry the shared BRIDGE_TOKEN secret.
+import { DurableObject } from "cloudflare:workers";
+
+interface Env {
+	COMPUTER: DurableObjectNamespace<CoworkerComputer>;
+	BRIDGE_TOKEN: string;
+}
+
+const DESKTOP_PORT = 6080;
+const AGENT_PORT = 6090;
+const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+
+function json(value: unknown, status = 200): Response {
+	return Response.json(value, { status });
+}
+
+function sameToken(given: string, expected: string): boolean {
+	const encoder = new TextEncoder();
+	const a = encoder.encode(given);
+	const b = encoder.encode(expected);
+	if (a.length !== b.length) return false;
+	let difference = 0;
+	for (let index = 0; index < a.length; index += 1) difference |= a[index]! ^ b[index]!;
+	return difference === 0;
+}
+
+export default {
+	async fetch(request: Request, env: Env): Promise<Response> {
+		if (!env.BRIDGE_TOKEN) return json({ error: "Set the BRIDGE_TOKEN secret" }, 500);
+		const header = request.headers.get("Authorization") ?? "";
+		if (!header.startsWith("Bearer ") || !sameToken(header.slice(7), env.BRIDGE_TOKEN)) {
+			return json({ error: "Unauthorized" }, 401);
+		}
+		const instance = request.headers.get("X-Coworker-Instance") ?? "default";
+		if (!/^[a-z0-9-]{1,64}$/.test(instance)) return json({ error: "Invalid instance" }, 400);
+		return env.COMPUTER.get(env.COMPUTER.idFromName(instance)).fetch(request);
+	},
+};
+
+export class CoworkerComputer extends DurableObject<Env> {
+	constructor(ctx: DurableObjectState, env: Env) {
+		super(ctx, env);
+		const container = ctx.container;
+		if (container?.running) {
+			void ctx.blockConcurrencyWhile(() => container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS));
+		}
+	}
+
+	private get container(): Container {
+		const container = this.ctx.container;
+		if (!container) throw new Error("No container is configured");
+		return container;
+	}
+
+	private async waitForAgent(): Promise<boolean> {
+		const deadline = Date.now() + 90_000;
+		while (Date.now() < deadline) {
+			try {
+				const response = await this.container
+					.getTcpPort(AGENT_PORT)
+					.fetch("http://container/health", { signal: AbortSignal.timeout(2_000) });
+				await response.body?.cancel();
+				if (response.ok) return true;
+			} catch {
+				// The desktop is still starting.
+			}
+			await scheduler.wait(500);
+		}
+		return false;
+	}
+
+	private async start(resolution: string): Promise<Response> {
+		const container = this.container;
+		if (!container.running) {
+			const snapshot = await this.ctx.storage.get<ContainerSnapshot>("snapshot");
+			const env = { RESOLUTION: resolution, COWORKER_AGENT: "1" };
+			container.start(
+				snapshot
+					? { containerSnapshot: snapshot, enableInternet: true, env }
+					: { image: container.images.base, enableInternet: true, env },
+			);
+			await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
+		}
+		if (!(await this.waitForAgent())) return json({ error: "The desktop did not start in time" }, 504);
+		return json({ ok: true, running: true });
+	}
+
+	async fetch(request: Request): Promise<Response> {
+		const url = new URL(request.url);
+		try {
+			switch (url.pathname) {
+				case "/health":
+					return json({
+						ok: true,
+						running: this.container.running,
+						saved: (await this.ctx.storage.get("snapshot")) !== undefined,
+					});
+				case "/start": {
+					const body = (await request.json().catch(() => ({}))) as { resolution?: string };
+					const resolution = /^\d{3,4}x\d{3,4}$/.test(body.resolution ?? "") ? body.resolution! : "1280x800";
+					return await this.start(resolution);
+				}
+				case "/stop": {
+					// Memory and processes are lost; the filesystem is kept as a snapshot.
+					if (this.container.running) {
+						const snapshot = await this.container.snapshotContainer({ name: "coworker-computer" });
+						await this.ctx.storage.put("snapshot", snapshot);
+						await this.container.destroy();
+					}
+					return json({ ok: true, running: false });
+				}
+				case "/destroy":
+					if (this.container.running) await this.container.destroy();
+					await this.ctx.storage.delete("snapshot");
+					return json({ ok: true, running: false });
+			}
+			if (!this.container.running) return json({ error: "The computer is not running" }, 409);
+			if (url.pathname === "/desktop") {
+				return await this.container
+					.getTcpPort(DESKTOP_PORT)
+					.fetch(new Request("http://container/websockify", request));
+			}
+			if (url.pathname.startsWith("/agent/")) {
+				const target = `http://container${url.pathname.slice("/agent".length)}${url.search}`;
+				return await this.container.getTcpPort(AGENT_PORT).fetch(new Request(target, request));
+			}
+			return json({ error: "Not found" }, 404);
+		} catch (error) {
+			return json({ error: error instanceof Error ? error.message : String(error) }, 502);
+		}
+	}
+}

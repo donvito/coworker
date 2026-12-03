@@ -115,6 +115,65 @@ export const parameterSchemas: Record<string, ReturnType<typeof Type.Object>> = 
     ]),
   }),
   "browser.close": Type.Object({}),
+  "computer.start_session": Type.Object({
+    goal: Type.String({ description: "The specific task the user asked to complete on the computer" }),
+  }),
+  "computer.screenshot": Type.Object({}),
+  "computer.act": Type.Object({
+    action: Type.Union([
+      Type.Object({
+        kind: Type.Literal("click"),
+        x: Type.Integer(),
+        y: Type.Integer(),
+        button: Type.Optional(Type.Union([Type.Literal("left"), Type.Literal("middle"), Type.Literal("right")])),
+        count: Type.Optional(Type.Integer({ description: "2 for a double click" })),
+      }),
+      Type.Object({ kind: Type.Literal("move"), x: Type.Integer(), y: Type.Integer() }),
+      Type.Object({
+        kind: Type.Literal("drag"),
+        fromX: Type.Integer(),
+        fromY: Type.Integer(),
+        toX: Type.Integer(),
+        toY: Type.Integer(),
+      }),
+      Type.Object({
+        kind: Type.Literal("scroll"),
+        x: Type.Integer(),
+        y: Type.Integer(),
+        direction: Type.Union([Type.Literal("up"), Type.Literal("down"), Type.Literal("left"), Type.Literal("right")]),
+        amount: Type.Optional(Type.Integer({ description: "Wheel steps, default 3" })),
+      }),
+      Type.Object({ kind: Type.Literal("type"), text: Type.String({ description: "Text typed into the focused window" }) }),
+      Type.Object({
+        kind: Type.Literal("key"),
+        keys: Type.Array(Type.String(), { description: 'Keys or chords pressed in order, e.g. ["ctrl+l"], ["Enter"]' }),
+      }),
+      Type.Object({ kind: Type.Literal("open_url"), url: Type.String({ description: "HTTP(S) URL opened in the computer's browser" }) }),
+      Type.Object({ kind: Type.Literal("wait"), seconds: Type.Number() }),
+    ]),
+  }),
+  "computer.execute": Type.Object({
+    command: Type.String({ description: "Bash command run inside the shared computer" }),
+    cwd: Type.Optional(Type.String({ description: "Working directory; defaults to /workspace" })),
+    timeoutSeconds: Type.Optional(Type.Integer({ description: "1-600, default 120" })),
+    background: Type.Optional(Type.Boolean({ description: "Start a long-running process and return immediately" })),
+  }),
+  "computer.list_files": Type.Object({
+    path: Type.Optional(Type.String({ description: "Directory inside the computer; defaults to /workspace" })),
+  }),
+  "computer.read_file": Type.Object({ path: Type.String({ description: "Text file path inside the computer" }) }),
+  "computer.write_file": Type.Object({
+    path: Type.String({ description: "File path inside the computer" }),
+    content: Type.String({ description: "UTF-8 file contents" }),
+  }),
+  "computer.upload_file": Type.Object({
+    workspacePath: Type.String({ description: "Relative path of a file in your own workspace" }),
+    computerPath: Type.Optional(Type.String({ description: "Destination inside the computer; defaults to /workspace/<name>" })),
+  }),
+  "computer.download_file": Type.Object({
+    computerPath: Type.String({ description: "File path inside the computer" }),
+    workspacePath: Type.Optional(Type.String({ description: "Relative destination in your own workspace" })),
+  }),
   "files.list": Type.Object({
     root: Type.Optional(Type.String({ description: "Root ID from files.roots; defaults to workspace" })),
     path: Type.Optional(Type.String({ description: "Relative directory path; use . for the root" })),

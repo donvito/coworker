@@ -1,3 +1,12 @@
+import type {
+  ComputerCommandResult,
+  ComputerDesktopConnection,
+  ComputerFileEntry,
+  ComputerProviderId,
+  ComputerSettings,
+  ComputerState,
+  ComputerTestResult,
+} from "./computer";
 import type { FileRef, FileRoot, FileEntry, FilePreview } from "./files";
 import type { BaseEvent, RunAgentInput } from "@ag-ui/core";
 import type { UpdateMemoryInput, WorkspaceTextDocument } from "./workspace-context";
@@ -557,6 +566,7 @@ export interface AppUpdateState {
 
 export type DesktopEvent =
   | { type: "app.update"; state: AppUpdateState }
+  | { type: "computer.changed"; state: ComputerState }
   | { type: "entity.changed"; entity: EntityName; id?: string }
   | { type: "runtime.status"; coworkerId: string; status: RuntimeStatus; taskId?: string }
   | {
@@ -636,6 +646,28 @@ export interface DesktopApi {
     create(input: CreateCoworkerInput): Promise<Coworker>;
     update(id: string, input: UpdateCoworkerInput): Promise<Coworker>;
     remove(id: string): Promise<void>;
+  };
+  computer: {
+    getState(): Promise<ComputerState>;
+    getSettings(): Promise<ComputerSettings>;
+    updateSettings(patch: Partial<ComputerSettings>): Promise<ComputerState>;
+    /** Store or, with null, remove a provider credential. The value is never returned. */
+    setCredential(provider: ComputerProviderId, apiKey: string | null): Promise<ComputerState>;
+    test(provider: ComputerProviderId, apiKey?: string, bridgeUrl?: string): Promise<ComputerTestResult>;
+    start(): Promise<ComputerState>;
+    stop(): Promise<ComputerState>;
+    restart(): Promise<ComputerState>;
+    /** Permanently delete a provider's computer and its files. */
+    destroy(provider: ComputerProviderId): Promise<ComputerState>;
+    connectDesktop(): Promise<ComputerDesktopConnection>;
+    takeControl(): Promise<ComputerState>;
+    releaseControl(): Promise<ComputerState>;
+    execute(command: string): Promise<ComputerCommandResult>;
+    listFiles(path: string): Promise<ComputerFileEntry[]>;
+    /** Pick local files and copy them into the computer's workspace. Returns the copied names. */
+    upload(): Promise<string[]>;
+    /** Save a file from the computer to a location the user picks. Returns false when cancelled. */
+    download(path: string): Promise<boolean>;
   };
   browser: {
     clearProfile(coworkerId: string): Promise<void>;

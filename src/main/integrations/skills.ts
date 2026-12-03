@@ -264,6 +264,11 @@ export const bundledBrowserControlSkill = loadBundledSkill(
   bundledBrowserControlSkillId,
 );
 
+export const bundledComputerUseSkill = loadBundledSkill(
+  "computer-use",
+  "bundled:computer-use",
+);
+
 export const bundledCoworkerMessagingSkill = loadBundledSkill(
   "coworker-messaging",
   "bundled:coworker-messaging",
@@ -286,6 +291,7 @@ export const bundledSkills = [
   bundledTelegramMessagingSkill,
   bundledDiscordMessagingSkill,
   bundledBrowserControlSkill,
+  bundledComputerUseSkill,
   bundledCoworkerMessagingSkill,
   bundledPrimaryCoordinatorSkill,
 ] as const;

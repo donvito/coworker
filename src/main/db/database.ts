@@ -556,6 +556,26 @@ export class CoworkerDatabase {
     return this.getSettings();
   }
 
+  /** Raw access for feature settings that are not part of `AppSettings`. */
+  getSettingValue(key: string): unknown {
+    const row = this.database
+      .select({ valueJson: settings.valueJson })
+      .from(settings)
+      .where(eq(settings.key, key))
+      .get();
+    return row ? parseJson<unknown>(row.valueJson, undefined) : undefined;
+  }
+
+  setSettingValue(key: string, value: unknown): void {
+    const valueJson = json(value);
+    const updatedAt = now();
+    this.database
+      .insert(settings)
+      .values({ key, valueJson, updatedAt })
+      .onConflictDoUpdate({ target: settings.key, set: { valueJson, updatedAt } })
+      .run();
+  }
+
   listModelEndpoints(): ModelEndpoint[] {
     return this.database
       .select()

@@ -80,6 +80,7 @@ import { ModalPortal } from "../components/ModalPortal";
 import { QuickModelSwitcher } from "../components/QuickModelSwitcher";
 import { ScheduleEditorModal } from "../components/ScheduleEditorModal";
 import { Icon } from "../components/Icon";
+import { ComputerPanel } from "../computer/ComputerPanel";
 import { describeCronExpression, describeSchedule } from "@shared/schedule-frequency";
 import { formatClockDateTime, formatClockTime } from "@shared/time";
 import { approvalPreviewRows, formatActionType } from "../lib/approval-preview";
@@ -503,6 +504,7 @@ export function CoworkerDetailPage({
   onChanged,
   onOpenApprovals,
   onOpenModelSettings,
+  onOpenComputerSettings,
   onRemoved,
   onSelectCoworker,
 }: {
@@ -526,6 +528,7 @@ export function CoworkerDetailPage({
   onChanged: () => Promise<void>;
   onOpenApprovals: () => void;
   onOpenModelSettings?: () => void;
+  onOpenComputerSettings?: () => void;
   onRemoved: () => void;
   onSelectCoworker: (coworker: Coworker) => void;
 }) {
@@ -758,6 +761,7 @@ export function CoworkerDetailPage({
             modelEndpoints={modelEndpoints}
             onBack={onBack}
             onOpenSettings={onOpenSettings}
+            onOpenComputerSettings={onOpenComputerSettings}
             onChanged={onChanged}
             onCreate={() => setCreating(true)}
             onCreateGroup={() => setCreatingGroup(true)}
@@ -1875,6 +1879,7 @@ function CoworkerSurface({
   modelEndpoints = [],
   onBack,
   onOpenSettings,
+  onOpenComputerSettings,
   onChanged,
   onCreate,
   onCreateGroup,
@@ -1902,6 +1907,7 @@ function CoworkerSurface({
   modelEndpoints?: ModelEndpoint[];
   onBack: () => void;
   onOpenSettings: () => void;
+  onOpenComputerSettings?: () => void;
   onChanged: () => Promise<void>;
   onCreate: () => void;
   onCreateGroup: () => void;
@@ -1969,16 +1975,16 @@ function CoworkerSurface({
   // The surface remounts when the conversation changes, so the chosen tab is
   // remembered: following a schedule's "Replies in" link must not silently
   // drop you back on Files.
-  const [rightRailTab, setRightRailTabState] = useState<"files" | "approvals" | "schedules">(
+  const [rightRailTab, setRightRailTabState] = useState<"files" | "approvals" | "schedules" | "computer">(
     () => {
       const stored = window.localStorage.getItem("conversation-rail-tab");
-      if (stored === "files" || stored === "approvals" || stored === "schedules") {
+      if (stored === "files" || stored === "approvals" || stored === "schedules" || stored === "computer") {
         return stored;
       }
       return pending.length > 0 ? "approvals" : "files";
     },
   );
-  function setRightRailTab(tab: "files" | "approvals" | "schedules") {
+  function setRightRailTab(tab: "files" | "approvals" | "schedules" | "computer") {
     setRightRailTabState(tab);
     window.localStorage.setItem("conversation-rail-tab", tab);
   }
@@ -3727,7 +3733,11 @@ function CoworkerSurface({
         </div>
       </section>
 
-      <aside className="conversation-approval-rail conversation-right-rail">
+      <aside
+        className={`conversation-approval-rail conversation-right-rail${
+          rightRailTab === "computer" ? " computer-open" : ""
+        }`}
+      >
         <div className="conversation-rail-header">
           <SidebarClock />
           {!railHidden && railToggle}
@@ -3772,9 +3782,26 @@ function CoworkerSurface({
             <span>Schedules</span>
             <b>{coworkerSchedules.length}</b>
           </button>
+          <button
+            aria-controls="conversation-computer-panel"
+            aria-selected={rightRailTab === "computer"}
+            className={rightRailTab === "computer" ? "active" : ""}
+            id="conversation-computer-tab"
+            onClick={() => setRightRailTab("computer")}
+            role="tab"
+            type="button"
+          >
+            <Icon name="monitor" />
+            <span>Computer</span>
+          </button>
         </header>
 
-        {rightRailTab === "schedules" ? (
+        {rightRailTab === "computer" ? (
+          <ComputerPanel
+            coworkerNames={Object.fromEntries(coworkers.map((item) => [item.id, item.name]))}
+            onOpenSettings={onOpenComputerSettings}
+          />
+        ) : rightRailTab === "schedules" ? (
           <section
             aria-labelledby="conversation-schedules-tab"
             className="conversation-schedule-rail"
