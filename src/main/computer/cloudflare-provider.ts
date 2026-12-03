@@ -193,8 +193,11 @@ export class CloudflareProvider implements SandboxProvider {
 
   async destroy(context: ProviderContext, ref: ComputerSessionRef): Promise<void> {
     if (!context.apiKey) throw new Error("Enter the bridge token in Settings → Computer");
-    // Delete on the bridge that holds this computer, even if the setting now points elsewhere.
-    const bridge = new Bridge(ref.bridgeUrl || context.settings.bridgeUrl, context.apiKey, ref.instance || context.instanceId);
-    await bridge.json("/destroy", {}, 120_000);
+    const saved = (ref.bridgeUrl ?? "").replace(/\/+$/, "");
+    // The stored token belongs to the bridge in Settings; it is never sent to a different one.
+    if (saved && saved !== context.settings.bridgeUrl.replace(/\/+$/, "")) {
+      throw new Error(`This computer lives on ${saved}. Set that bridge URL and its token in Settings → Computer to delete it.`);
+    }
+    await this.bridge(context).json("/destroy", {}, 120_000);
   }
 }

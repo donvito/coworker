@@ -97,19 +97,41 @@ export class CoworkerComputer extends DurableObject<Env> {
 		return json({ ok: true, running: true });
 	}
 
+	/** Bumped on deletion so a snapshot that was already being taken is not written back. */
+	private generation = 0;
+	private lastUsedSaved = 0;
+
 	private async saveSnapshot(): Promise<void> {
+		const generation = this.generation;
 		const snapshot = await this.container.snapshotContainer({ name: "coworker-computer" });
+		if (generation !== this.generation) return;
 		await this.ctx.storage.put("snapshot", snapshot);
+	}
+
+	/** Record that the app used the computer; kept in storage because this object can be reloaded. */
+	private async used(): Promise<void> {
+		const now = Date.now();
+		if (now - this.lastUsedSaved < 60_000) return;
+		this.lastUsedSaved = now;
+		await this.ctx.storage.put("lastUsed", now);
 	}
 
 	async alarm(): Promise<void> {
 		if (!this.container.running) return;
+		const lastUsed = (await this.ctx.storage.get<number>("lastUsed")) ?? 0;
+		if (Date.now() - lastUsed >= INACTIVITY_TIMEOUT_MS) {
+			// Nobody has used the computer: save its files, then stop paying for it.
+			await this.saveSnapshot();
+			await this.container.destroy();
+			return;
+		}
 		await this.saveSnapshot().catch(() => undefined);
 		await this.ctx.storage.setAlarm(Date.now() + SNAPSHOT_INTERVAL_MS);
 	}
 
 	async fetch(request: Request): Promise<Response> {
 		const url = new URL(request.url);
+		if (url.pathname !== "/destroy") await this.used();
 		try {
 			switch (url.pathname) {
 				case "/health":
@@ -132,6 +154,7 @@ export class CoworkerComputer extends DurableObject<Env> {
 					return json({ ok: true, running: false });
 				}
 				case "/destroy":
+					this.generation += 1;
 					await this.ctx.storage.deleteAlarm();
 					if (this.container.running) await this.container.destroy();
 					await this.ctx.storage.delete("snapshot");
