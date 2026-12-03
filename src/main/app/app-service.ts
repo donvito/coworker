@@ -219,8 +219,10 @@ export class DesktopAppService {
     );
     this.browser = new BrowserAutomationService(options.dataPath);
     const resourcesPath = Reflect.get(process, "resourcesPath");
-    const packagedComputer =
-      typeof resourcesPath === "string" ? join(resourcesPath, "computer", "docker") : null;
+    const computerResource = (name: string) => {
+      const packaged = typeof resourcesPath === "string" ? join(resourcesPath, "computer", name) : null;
+      return packaged && existsSync(packaged) ? packaged : join(process.cwd(), "resources", "computer", name);
+    };
     this.computer = new ComputerManager({
       store: {
         get: (key) => this.database.getSettingValue(key),
@@ -228,13 +230,9 @@ export class DesktopAppService {
       },
       credentials: options.credentials,
       providers: options.computerProviders ?? {
-        docker: new DockerProvider(
-          packagedComputer && existsSync(packagedComputer)
-            ? packagedComputer
-            : join(process.cwd(), "resources", "computer", "docker"),
-        ),
+        docker: new DockerProvider(computerResource("docker")),
         e2b: new E2BProvider(),
-        daytona: new DaytonaProvider(),
+        daytona: new DaytonaProvider(computerResource("daytona")),
         cloudflare: new CloudflareProvider(),
       },
       emit: (state) => this.emit({ type: "computer.changed", state }),

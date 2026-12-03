@@ -474,3 +474,54 @@ describe("provider safeguards", () => {
     expect(result.message).toContain("https://");
   });
 });
+
+describe("Daytona VNC bridge", () => {
+  it("relays VNC bytes over a WebSocket with the binary subprotocol", async () => {
+    const { spawn, spawnSync } = await import("node:child_process");
+    const net = await import("node:net");
+    if (spawnSync("python3", ["--version"]).status !== 0) return;
+    const freePort = () =>
+      new Promise<number>((resolve) => {
+        const probe = net.createServer().listen(0, "127.0.0.1", () => {
+          const { port } = probe.address() as { port: number };
+          probe.close(() => resolve(port));
+        });
+      });
+    const vnc = net.createServer((socket) => {
+      socket.write("RFB 003.008\n");
+      socket.on("data", (data) => socket.write(data));
+    });
+    await new Promise<void>((resolve) => vnc.listen(0, "127.0.0.1", resolve));
+    const vncPort = (vnc.address() as { port: number }).port;
+    const listenPort = await freePort();
+    const bridge = spawn("python3", [
+      join(process.cwd(), "resources", "computer", "daytona", "vnc-bridge.py"),
+      String(listenPort),
+      String(vncPort),
+    ]);
+    cleanups.push(async () => {
+      bridge.kill();
+      await new Promise<void>((resolve) => vnc.close(() => resolve()));
+    });
+
+    let socket: WebSocket | null = null;
+    for (let attempt = 0; attempt < 50 && !socket; attempt += 1) {
+      socket = await new Promise<WebSocket | null>((resolve) => {
+        const candidate = new WebSocket(`ws://127.0.0.1:${listenPort}/websockify`, ["binary"]);
+        candidate.once("open", () => resolve(candidate));
+        candidate.once("error", () => setTimeout(() => resolve(null), 100));
+      });
+    }
+    expect(socket?.protocol).toBe("binary");
+    const received: Buffer[] = [];
+    socket!.on("message", (data: Buffer) => received.push(Buffer.from(data)));
+    const total = () => Buffer.concat(received).length;
+    await expect.poll(() => total()).toBe(12);
+    expect(Buffer.concat(received).toString()).toBe("RFB 003.008\n");
+    const large = Buffer.alloc(70_000, 7);
+    socket!.send(large);
+    await expect.poll(() => total(), { timeout: 5000 }).toBe(12 + large.length);
+    expect(Buffer.concat(received).subarray(12).equals(large)).toBe(true);
+    socket!.close();
+  });
+});

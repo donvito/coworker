@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { Daytona as DaytonaRoot, type DaytonaV2Client } from "@daytona/sdk";
 
 type Sandbox = Awaited<ReturnType<DaytonaV2Client["get"]>>;
@@ -23,6 +25,10 @@ import {
   type SandboxProvider,
 } from "./provider";
 
+const desktopStreamPort = 6080;
+const vncPort = 5900;
+const bridgePath = "/tmp/coworker-vnc-bridge.py";
+
 const modifiers = new Set(["ctrl", "alt", "shift", "cmd"]);
 const modifierAliases: Record<string, string> = { control: "ctrl", meta: "cmd", super: "cmd", win: "cmd" };
 
@@ -47,6 +53,7 @@ class DaytonaComputer implements ComputerHandle {
     private readonly root: DaytonaRoot,
     private readonly sandbox: Sandbox,
     readonly ref: ComputerSessionRef,
+    private readonly bridgeScript: () => Promise<Buffer>,
   ) {}
 
   resolution?: { width: number; height: number };
@@ -155,9 +162,23 @@ class DaytonaComputer implements ComputerHandle {
     );
   }
 
+  /** Daytona's desktop serves raw VNC only, so a WebSocket bridge is started unless the port already answers. */
+  private async ensureDesktopStream(): Promise<void> {
+    const portOpen = `python3 -c 'import socket,sys; s=socket.socket(); s.settimeout(1); sys.exit(s.connect_ex(("127.0.0.1",${desktopStreamPort})))'`;
+    if ((await this.sandbox.exec(portOpen, { timeoutSeconds: 15 })).exitCode === 0) return;
+    await this.sandbox.fs.writeBytes(bridgePath, new Uint8Array(await this.bridgeScript()));
+    await this.sandbox.exec(
+      `nohup python3 ${bridgePath} ${desktopStreamPort} ${vncPort} >/dev/null 2>&1 & for i in $(seq 1 25); do ${portOpen} && exit 0; sleep 0.2; done; exit 1`,
+      { timeoutSeconds: 20 },
+    ).then((result) => {
+      if (result.exitCode !== 0) throw new Error("The Daytona desktop stream did not start. The sandbox image needs python3.");
+    });
+  }
+
   async desktopEndpoint(): Promise<DesktopEndpoint> {
+    await this.ensureDesktopStream();
     // A signed link is bound to the noVNC port and expires; the sandbox-wide preview token never leaves the SDK.
-    const link = await this.sandbox.ports.signedPreviewLink(6080, { expiresInSeconds: 3600 });
+    const link = await this.sandbox.ports.signedPreviewLink(desktopStreamPort, { expiresInSeconds: 3600 });
     const url = new URL(link.url);
     url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
     url.pathname = "/websockify";
@@ -180,6 +201,10 @@ class DaytonaComputer implements ComputerHandle {
 
 export class DaytonaProvider implements SandboxProvider {
   readonly id = "daytona" as const;
+
+  /** `resourceDir` holds `vnc-bridge.py`. */
+  constructor(private readonly resourceDir: string) {}
+
   readonly capabilities: ComputerCapabilities = {
     desktop: true,
     remoteDesktop: true,
@@ -258,7 +283,9 @@ export class DaytonaProvider implements SandboxProvider {
         // A desktop that is already running keeps its size; anything else is a real failure.
         if (!/conflict|already|409/i.test(errorMessage(error))) throw error;
       }
-      const computer = new DaytonaComputer(root, sandbox, { sandboxId: sandbox.id });
+      const computer = new DaytonaComputer(root, sandbox, { sandboxId: sandbox.id }, () =>
+        readFile(join(this.resourceDir, "vnc-bridge.py")),
+      );
       const actual = await sandbox.computerUse.display.info().catch(() => null);
       const primary = actual?.displays?.[0];
       computer.resolution = primary?.width && primary?.height ? { width: primary.width, height: primary.height } : resolution;
