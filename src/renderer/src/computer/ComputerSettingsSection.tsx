@@ -82,7 +82,7 @@ export function ComputerSettingsSection() {
   const provider = settings.provider;
   const capabilities = state.capabilities;
   const active = state.status === "running" || state.status === "starting" || state.status === "stopping";
-  const hasComputer = state.status === "running" || state.status === "stopped" || state.status === "error";
+  const hasComputer = state.hasComputer;
 
   function chooseProvider(next: ComputerProviderId) {
     if (next === provider) return;
@@ -298,7 +298,7 @@ export function ComputerSettingsSection() {
           </Row>
         ) : null}
         {capabilities.resources ? (
-          <Row title="Resources" hint="CPU cores, memory (GB), and disk (GB). Empty uses the provider default.">
+          <Row title="Resources" hint={`CPU cores, memory (GB)${provider === "docker" ? "" : ", and disk (GB)"}. Empty uses the provider default.`}>
             <span className="computer-resource-inputs">
               {(
                 [

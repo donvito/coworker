@@ -91,6 +91,8 @@ export interface ComputerState {
   queuedCoworkerIds: string[];
   resolution: { width: number; height: number };
   workspacePath: string;
+  /** Whether the selected provider holds a saved computer. */
+  hasComputer: boolean;
   /** Providers other than the selected one that still hold a computer. */
   otherComputers: ComputerProviderId[];
   credentialConfigured: boolean;

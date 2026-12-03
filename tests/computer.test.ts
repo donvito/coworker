@@ -48,6 +48,7 @@ class FakeProvider implements SandboxProvider {
   destroyed: ComputerSessionRef[] = [];
   seenApiKeys: Array<string | null> = [];
   actionDelayMs = 0;
+  startError: Error | null = null;
 
   constructor(readonly id: ComputerProviderId) {}
 
@@ -58,6 +59,7 @@ class FakeProvider implements SandboxProvider {
   async start(context: { apiKey: string | null }, ref: ComputerSessionRef | null): Promise<ComputerHandle> {
     this.starts.push(ref);
     this.seenApiKeys.push(context.apiKey);
+    if (this.startError) throw this.startError;
     const record = async (entry: string) => {
       this.log.push(`${entry}:start`);
       if (this.actionDelayMs) await new Promise((resolve) => setTimeout(resolve, this.actionDelayMs));
@@ -185,6 +187,23 @@ describe("shared computer manager", () => {
     await expect(manager.destroy("docker")).rejects.toThrow("refused");
     expect(manager.state().status).toBe("running");
     expect((await manager.stop()).status).toBe("stopped");
+  });
+
+  it("does not report a saved computer when the first start fails", async () => {
+    const { manager, providers } = createManager();
+    await manager.initialize();
+    await manager.updateSettings({ enabled: true, provider: "docker" });
+    expect(manager.state().hasComputer).toBe(false);
+    providers.docker.startError = new Error("Docker was not found");
+    await expect(manager.start()).rejects.toThrow("Docker was not found");
+    expect(manager.state().status).toBe("error");
+    expect(manager.state().hasComputer).toBe(false);
+
+    providers.docker.startError = null;
+    await manager.start();
+    expect(manager.state().hasComputer).toBe(true);
+    await manager.stop();
+    expect(manager.state().hasComputer).toBe(true);
   });
 
   it("never destroys a computer when the provider changes", async () => {

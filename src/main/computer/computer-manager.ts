@@ -168,6 +168,7 @@ export class ComputerManager {
       queuedCoworkerIds: [...new Set(this.waiters.map((waiter) => waiter.coworkerId))],
       resolution: this.handle?.resolution ?? settings.resolution,
       workspacePath,
+      hasComputer: this.sessions.has(settings.provider),
       otherComputers: [...this.sessions.keys()].filter((provider) => provider !== settings.provider),
       credentialConfigured:
         !computerProviderNeedsCredential(settings.provider) || this.configured.has(settings.provider),
