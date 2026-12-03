@@ -175,6 +175,18 @@ describe("shared computer manager", () => {
     expect(manager.state().status).toBe("error");
   });
 
+  it("keeps a running computer connected when its deletion is refused", async () => {
+    const { manager, providers } = createManager();
+    await manager.updateSettings({ enabled: true });
+    await manager.start();
+    providers.docker.destroy = async () => {
+      throw new Error("refused");
+    };
+    await expect(manager.destroy("docker")).rejects.toThrow("refused");
+    expect(manager.state().status).toBe("running");
+    expect((await manager.stop()).status).toBe("stopped");
+  });
+
   it("never destroys a computer when the provider changes", async () => {
     const { manager, providers } = createManager();
     await manager.initialize();

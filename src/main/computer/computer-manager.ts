@@ -330,15 +330,14 @@ export class ComputerManager {
   destroy(provider: ComputerProviderId = this.getSettings().provider): Promise<ComputerState> {
     return this.serialize(async () => {
       const ref = this.sessions.get(provider);
+      // A refused deletion leaves the running computer connected so it can still be stopped.
+      if (ref) await this.options.providers[provider].destroy(await this.context(provider), ref);
       if (provider === this.getSettings().provider && this.handle) {
         this.handle = null;
         this.proxy.disconnectViewers();
         this.resetControl("The computer was deleted");
       }
-      if (ref) {
-        await this.options.providers[provider].destroy(await this.context(provider), ref);
-        await this.saveSession(provider, null);
-      }
+      if (ref) await this.saveSession(provider, null);
       this.status = this.restingStatus();
       this.detail = null;
       this.changed();
