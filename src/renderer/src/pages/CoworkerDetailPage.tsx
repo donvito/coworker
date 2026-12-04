@@ -395,24 +395,26 @@ export function conversationTitle(
   return conversation.title;
 }
 
-/** Each coworker's newest user or assistant message in its direct conversations. */
+/** Each coworker's newest user or assistant message in its active direct conversations. */
 export function latestMessagesByCoworker(
   messages: StoredMessage[],
   conversations: Conversation[],
 ): Map<string, StoredMessage> {
-  const owners = new Map<string, string>();
+  // Archived and group conversations map to null so they never supply a snippet.
+  const owners = new Map<string, string | null>();
   for (const conversation of conversations) {
-    const owner = conversation.coworkerId ?? conversation.memberIds[0];
-    if (conversation.kind === "direct" && owner) owners.set(conversation.id, owner);
+    const owner = conversation.coworkerId ?? conversation.memberIds[0] ?? null;
+    const active = conversation.kind === "direct" && !conversation.archivedAt;
+    owners.set(conversation.id, active ? owner : null);
   }
   const latest = new Map<string, StoredMessage>();
   for (const message of messages) {
     if (message.role !== "user" && message.role !== "assistant") continue;
-    const owner =
-      owners.get(message.conversationId) ??
-      (message.conversationId.startsWith("coworker:")
+    const owner = owners.has(message.conversationId)
+      ? owners.get(message.conversationId)
+      : message.conversationId.startsWith("coworker:")
         ? message.conversationId.slice("coworker:".length)
-        : undefined);
+        : null;
     if (!owner || !message.content.trim()) continue;
     const current = latest.get(owner);
     if (!current || message.createdAt >= current.createdAt) latest.set(owner, message);
@@ -425,7 +427,8 @@ export function messageSnippet(message: StoredMessage): string {
   const text = message.content
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[*_`#>~|]+/g, "")
+    .replace(/^\s*(?:#+|>+|[-*+]|\d+\.)\s+/gm, "")
+    .replace(/\*\*|~~|`/g, "")
     .replace(/\s+/g, " ")
     .trim();
   return message.role === "user" ? `You: ${text}` : text;

@@ -115,6 +115,24 @@ describe("roster conversation snippets", () => {
     expect(messageSnippet(latest.get("ben")!)).toBe("You: legacy thread");
   });
 
+  it("ignores archived conversations", () => {
+    const archived = conversations.map((conversation) =>
+      conversation.id === "c1" ? { ...conversation, archivedAt: "2026-08-25T00:00:00.000Z" } : conversation,
+    );
+    const latest = latestMessagesByCoworker(
+      [message("1", "c1", "user", "old thread", "2026-08-24T01:00:00.000Z")],
+      archived,
+    );
+    expect(latest.has("ava")).toBe(false);
+  });
+
+  it("strips Markdown without altering literal text", () => {
+    const snippet = messageSnippet(
+      message("1", "c1", "assistant", "## Done\n- Saved **sales_report.csv** to `__init__.py` [docs](https://x.y)", "2026-08-24T01:00:00.000Z"),
+    );
+    expect(snippet).toBe("Done Saved sales_report.csv to __init__.py docs");
+  });
+
   it("shows the latest message in place of the description", () => {
     render(
       <CoworkerRosterItem
