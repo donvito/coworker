@@ -206,12 +206,23 @@ function desktopNotReady(error: unknown): boolean {
   );
 }
 
-/** A resumed sandbox's window manager can miss Daytona's startup deadline; one restart recovers it. */
+const xfwmConfig = "/tmp/rlp-daemon/computeruse/config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml";
+
+/** After a stop and start, xfwm4's GLX compositor crashes on the virtual display, so compositing is turned off. */
+async function disableCompositing(sandbox: Pick<Sandbox, "exec">): Promise<void> {
+  const edit = `s/name="use_compositing" type="bool" value="true"/name="use_compositing" type="bool" value="false"/; s/name="vblank_mode" type="string" value="[^"]*"/name="vblank_mode" type="string" value="off"/`;
+  await sandbox
+    .exec(`[ -f ${xfwmConfig} ] && sed -i ${shellQuote(edit)} ${xfwmConfig}; true`, { timeoutSeconds: 15 })
+    .catch(() => undefined);
+}
+
+/** Starts the desktop, restarting it once if its window manager misses Daytona's startup deadline. */
 export async function startDesktop(
-  sandbox: Pick<Sandbox, "computerUse">,
+  sandbox: Pick<Sandbox, "computerUse" | "exec">,
   resolution: { width: number; height: number },
   onProgress: (message: string) => void,
 ): Promise<void> {
+  await disableCompositing(sandbox);
   try {
     await sandbox.computerUse.start({ resolution });
     return;

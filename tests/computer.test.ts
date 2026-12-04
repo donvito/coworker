@@ -509,6 +509,10 @@ describe("provider safeguards", () => {
     const calls: string[] = [];
     const sandbox = (startError: Error | null) =>
       ({
+        exec: async (command: string) => {
+          if (command.includes("use_compositing")) calls.push("disable-compositing");
+          return { exitCode: 0, stdout: "", stderr: "" };
+        },
         computerUse: {
           start: async () => {
             calls.push("start");
@@ -522,12 +526,12 @@ describe("provider safeguards", () => {
     const resolution = { width: 1280, height: 720 };
     const progress: string[] = [];
     await startDesktop(sandbox(notReady), resolution, (message) => progress.push(message));
-    expect(calls).toEqual(["start", "restart"]);
+    expect(calls).toEqual(["disable-compositing", "start", "restart"]);
     expect(progress).toEqual(["Restarting the desktop…"]);
 
     calls.length = 0;
     await startDesktop(sandbox(new Error("desktop already running (409 conflict)")), resolution, () => undefined);
-    expect(calls).toEqual(["start"]);
+    expect(calls).toEqual(["disable-compositing", "start"]);
 
     await expect(startDesktop(sandbox(new Error("quota exceeded")), resolution, () => undefined)).rejects.toThrow(
       "quota exceeded",
