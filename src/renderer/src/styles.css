@@ -4255,7 +4255,33 @@ select:focus {
   padding: 0 6px;
   overflow-y: auto;
   flex: 1;
-  scrollbar-width: thin;
+}
+
+/* Slim rounded thumb that stays quiet until the list is hovered. Chromium ignores
+   ::-webkit-scrollbar when scrollbar-width/color are set, so those stay unset here. */
+.conversation-roster::-webkit-scrollbar {
+  width: 10px;
+}
+
+.conversation-roster::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.conversation-roster::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  background-clip: padding-box;
+}
+
+.conversation-roster:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--line-strong) 80%, transparent);
+}
+
+.conversation-roster::-webkit-scrollbar-thumb:hover,
+.conversation-roster::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background-color: var(--ink-soft);
 }
 
 .conversation-roster-item {
