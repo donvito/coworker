@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Coworker } from "@shared/contracts";
 import { Icon } from "./Icon";
 import { ModalPortal } from "./ModalPortal";
@@ -171,6 +171,19 @@ export function useCoworkerActions({
     moveCloseTimer.current = window.setTimeout(() => setMoveOpen(false), 200);
   };
   useEffect(() => () => window.clearTimeout(moveCloseTimer.current), []);
+  // Lift the submenu so every section stays reachable near the window bottom.
+  const submenuRef = useRef<HTMLDivElement>(null);
+  const [submenuTop, setSubmenuTop] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    const node = submenuRef.current;
+    const anchor = node?.parentElement?.getBoundingClientRect();
+    if (!moveOpen || !node || !anchor) {
+      setSubmenuTop(undefined);
+      return;
+    }
+    const height = Math.min(node.scrollHeight, window.innerHeight - 16);
+    setSubmenuTop(Math.min(-5, window.innerHeight - 8 - anchor.top - height));
+  }, [moveOpen, sections.sections.length]);
   const [change, setChange] = useState<{ coworker: Coworker; makePrimary: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -273,8 +286,10 @@ export function useCoworkerActions({
                       ? "coworker-context-menu context-submenu flip"
                       : "coworker-context-menu context-submenu"
                   }
+                  ref={submenuRef}
                   role="menu"
                   aria-label="Move to section"
+                  style={{ top: submenuTop }}
                 >
                   {[...sections.sections, { id: "", name: "Unassigned" }].map((section) => {
                     const current = (sections.assignments[menu.coworker.id] ?? "") === section.id;

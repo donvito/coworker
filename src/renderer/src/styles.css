@@ -11634,7 +11634,7 @@ button.message-image-card:focus-visible {
   position: absolute;
   top: -5px;
   left: calc(100% + 4px);
-  max-height: 60vh;
+  max-height: calc(100vh - 16px);
   overflow-y: auto;
 }
 
