@@ -1,6 +1,6 @@
 ---
 name: document-authoring
-description: Create, save, or export user-facing written content and polished office documents, presentations, data reports, creative text, poems, and simple notes in PDF, Word DOCX, Excel XLSX, CSV, PowerPoint PPTX, HTML, JSON, TSV, Markdown, or plain text. Use when the user requests a document or file artifact, revises an existing document, or asks for saving content from the conversation to a document or file. Do not use for merely reviewing, reading, or summarizing a document; for code, configuration, or raw operational file writes; or for drafting, rewriting, or creative writing that stays in chat without an artifact request.
+description: Create, save, or export user-facing written content and polished office documents, presentations, data reports, creative text, poems, and simple notes in PDF, Word DOCX, Excel XLSX, CSV, PowerPoint PPTX, HTML, JSON, TSV, Markdown, or plain text. Use when the user requests a document or file artifact, revises an existing document, or asks for saving content from the conversation to a document or file. Do not use for merely reviewing, reading, or summarizing a document; when the user asks for the file to be made on the shared computer or sandbox; for code, configuration, or raw operational file writes; or for drafting, rewriting, or creative writing that stays in chat without an artifact request.
 ---
 
 # Document authoring

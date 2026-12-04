@@ -93,6 +93,7 @@ import {
   type LiveResponse,
   messageDayKey,
   messageDayLabel,
+  summarizeActivity,
   updateLiveResponses,
 } from "../lib/conversation-utils";
 import {
@@ -3455,7 +3456,20 @@ function CoworkerSurface({
                     <MessageImageCollage images={liveImages.collage} />
                   ) : null}
                   <div className="workroom-bubble">
-                    {response.activity && <div className="muted">{Object.entries(response.activity).map(([id, activity]) => <div key={id}>{activity.done ? "✓" : "…"} {activity.name}</div>)}</div>}
+                    {response.activity && (() => {
+                      const { earlierSteps, groups } = summarizeActivity(response.activity);
+                      return (
+                        <div className="muted">
+                          {earlierSteps > 0 ? <div>✓ {earlierSteps} earlier {earlierSteps === 1 ? "step" : "steps"}</div> : null}
+                          {groups.map((group, index) => (
+                            <div key={index}>
+                              {group.done ? "✓" : "…"} {group.name}
+                              {group.count > 1 ? ` ×${group.count}` : ""}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
                     {response.content && !agent.messages.some(message => message.id === response.messageId) ? (
                       <span className="workroom-message-text">
                         <ChatMarkdown artifacts={artifacts}>{response.content}</ChatMarkdown>

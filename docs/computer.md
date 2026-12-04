@@ -38,7 +38,7 @@ Ask for example:
 1. **Approval.** The coworker first asks to start a session, and an approval card reads *Allow use of the shared computer for "<goal>"*. Nothing runs on the computer until you approve. The approval covers that one task only.
 2. **Start.** If the computer is stopped, it starts automatically.
 3. **Work.** The coworker prefers shell commands and file tools, which are faster and do not block other coworkers. It uses the desktop (screenshot, one click or keystroke, then read the screen again) only for graphical work such as a web page.
-4. **Results.** Files the coworker copies off the computer become artifacts in its workspace.
+4. **Results.** Files the coworker copies off the computer become artifacts in its workspace. Copying a file onto the computer never replaces an existing file there unless the coworker asks to replace it.
 
 ## The Computer tab
 

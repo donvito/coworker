@@ -1,5 +1,5 @@
 import { readFile, stat, writeFile } from "node:fs/promises";
-import { posix } from "node:path";
+import { isAbsolute, posix, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { resolveWorkspacePath } from "@main/tools/workspace-path";
 import { resolveWorkspaceOutputPath } from "@main/tools/workspace-text";
@@ -67,6 +67,7 @@ export const computerToolSchemas = {
   "computer.upload_file": z.object({
     workspacePath: z.string().min(1).max(1000),
     computerPath: computerPath.optional(),
+    overwrite: z.boolean().default(false),
   }),
   "computer.download_file": z.object({
     computerPath,
@@ -91,6 +92,23 @@ interface ScreenResult {
   content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: "image/png" }>;
   details: Record<string, unknown>;
   audit: Record<string, unknown>;
+}
+
+async function computerFileExists(handle: ComputerHandle, path: string): Promise<boolean> {
+  const entries = await handle.listFiles(posix.dirname(path)).catch(() => []);
+  return entries.some((entry) => entry.name === posix.basename(path));
+}
+
+/** Accepts an absolute path only when it already points inside the coworker's own workspace. */
+async function workspaceRelativePath(workspace: string, requested: string, fallbackName: string): Promise<string> {
+  if (!isAbsolute(requested)) return requested;
+  for (const root of [resolve(workspace), await resolveWorkspacePath(workspace, ".")]) {
+    const fromRoot = relative(root, requested);
+    if (fromRoot && !fromRoot.startsWith("..") && !isAbsolute(fromRoot)) return fromRoot.split(sep).join("/");
+  }
+  throw new Error(
+    `workspacePath must be a relative path in your own workspace, such as "${fallbackName}", not a path on the computer. Omit it to save the file as "${fallbackName}".`,
+  );
 }
 
 function absolute(path: string): string {
@@ -248,6 +266,11 @@ export async function executeComputerTool(
       if (info.size > maximumTransferBytes) throw new Error("Files larger than 100 MB cannot be uploaded");
       const target = absolute(args.computerPath ?? posix.basename(args.workspacePath.replaceAll("\\", "/")));
       return manager.use(taskId, coworkerId, async (handle) => {
+        if (!args.overwrite && (await computerFileExists(handle, target))) {
+          throw new Error(
+            `${target} already exists on the computer and was not replaced. computer.upload_file copies from your workspace to the computer; use computer.download_file to copy a computer file into your workspace. Pass overwrite: true only to replace it on purpose.`,
+          );
+        }
         await handle.writeFile(target, await readFile(source));
         return { computerPath: target, bytes: info.size };
       });
@@ -255,17 +278,20 @@ export async function executeComputerTool(
     case "computer.download_file": {
       const args = computerToolSchemas[toolName].parse(rawArgs);
       const source = absolute(args.computerPath);
-      const relative = args.workspacePath ?? posix.basename(source);
+      const name = posix.basename(source);
+      const destination = args.workspacePath
+        ? await workspaceRelativePath(context.coworkerWorkspacePath, args.workspacePath, name)
+        : name;
       // Saved context files change only through a reviewed text edit, and earlier files are never replaced.
-      const target = await resolveWorkspaceOutputPath(context.coworkerWorkspacePath, relative);
+      const target = await resolveWorkspaceOutputPath(context.coworkerWorkspacePath, destination);
       return manager.use(taskId, coworkerId, async (handle) => {
         const data = await handle.readFile(source);
         if (data.length > maximumTransferBytes) throw new Error("Files larger than 100 MB cannot be downloaded");
         await writeFile(target, data, { flag: "wx" }).catch((error: NodeJS.ErrnoException) => {
-          if (error.code === "EEXIST") throw new Error(`${relative} already exists in the workspace. Choose another workspacePath.`);
+          if (error.code === "EEXIST") throw new Error(`${destination} already exists in the workspace. Choose another workspacePath.`);
           throw error;
         });
-        return { workspacePath: relative, filePath: target, bytes: data.length };
+        return { workspacePath: destination, filePath: target, bytes: data.length };
       });
     }
   }

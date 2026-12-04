@@ -77,7 +77,10 @@ class FakeProvider implements SandboxProvider {
         return data;
       },
       writeFile: async (path, data) => void this.files.set(path, data),
-      listFiles: async () => [],
+      listFiles: async (path) =>
+        [...this.files.entries()]
+          .filter(([file]) => file.slice(0, file.lastIndexOf("/")) === path)
+          .map(([file, data]) => ({ name: file.slice(file.lastIndexOf("/") + 1), path: file, directory: false, size: data.length })),
       screenshot: async () => png,
       moveMouse: () => record("move"),
       click: (x, y) => record(`click:${x},${y}`),
@@ -403,6 +406,30 @@ describe("computer tools through the tool gateway", () => {
       () => "failed",
     );
     expect(memory).not.toBe("completed");
+
+    // An absolute destination is accepted only inside the coworker's own workspace.
+    const inside = await request("computer.download_file", {
+      computerPath: "notes/a.txt",
+      workspacePath: join(workspacePath, "copies", "b.txt"),
+    });
+    expect(inside.kind).toBe("completed");
+    expect(await readFile(join(workspacePath, "copies", "b.txt"), "utf8")).toBe("replaced");
+    await expect(
+      request("computer.download_file", { computerPath: "notes/a.txt", workspacePath: "/workspace/notes/c.txt" }),
+    ).rejects.toThrow(/relative path in your own workspace/);
+
+    // An upload never replaces a computer file unless asked to.
+    await expect(
+      request("computer.upload_file", { workspacePath: "a.txt", computerPath: "notes/a.txt" }),
+    ).rejects.toThrow(/already exists on the computer/);
+    expect(providers.docker.files.get("/workspace/notes/a.txt")?.toString()).toBe("replaced");
+    const replaced = await request("computer.upload_file", {
+      workspacePath: "a.txt",
+      computerPath: "notes/a.txt",
+      overwrite: true,
+    });
+    expect(replaced.kind).toBe("completed");
+    expect(providers.docker.files.get("/workspace/notes/a.txt")?.toString()).toBe("Sensitive file body");
 
     // Uploads cannot read outside the coworker's workspace.
     const escaped = await request("computer.upload_file", { workspacePath: "../../../etc/passwd" }).then(

@@ -1,6 +1,6 @@
 ---
 name: computer-use
-description: Use the app's shared Linux computer - a sandboxed desktop with a browser, terminal, shell, and persistent files - to run commands or code, install software, or operate graphical applications. Use when the user asks the coworker to do something on "the computer" or sandbox, or when a task needs to execute code or operate a desktop app. Do not use for ordinary web research, for reading or writing workspace files, for questions that need no execution, or when the user wants a website operated in their own visible browser.
+description: Use the app's shared Linux computer - a sandboxed desktop with a browser, terminal, shell, and persistent files - to run commands or code, install software, or operate graphical applications. Use when the user asks the coworker to do something on "the computer" or sandbox, including creating a file or document there, or when a task needs to execute code or operate a desktop app. Do not use for ordinary web research, for reading or writing workspace files, for questions that need no execution, or when the user wants a website operated in their own visible browser.
 ---
 
 # Computer use
@@ -29,7 +29,10 @@ One sandboxed Linux computer is shared by every coworker in this app. It is not 
 ## Shared space
 
 - Keep your files under the workspace folder, in a subfolder named for the task. Other coworkers' files, windows, browser tabs, and processes also live here: do not close, delete, or stop things you did not create unless the user asked.
-- Move files between your own workspace and the computer with `computer.upload_file` and `computer.download_file`. Download results the user should keep; they become artifacts.
+- When the user asks for a file to be made on the computer, make it there with `computer.execute` or `computer.write_file`, then download it. Do not make it in your workspace with another skill instead.
+- `computer.download_file` copies computer → your workspace; the result becomes an artifact. Give `workspacePath` as a relative name such as `report.pdf`, or omit it. Download results the user should keep.
+- `computer.upload_file` copies your workspace → computer. Use it only to send the computer a file you already have; never to fetch a result back.
+- If a transfer fails, read the error and fix that call. Do not switch to the other direction, and do not replace a computer file you did not mean to change.
 
 ## Safety
 

@@ -11,6 +11,34 @@ export interface LiveResponse {
   error?: string;
 }
 
+export interface ActivityGroup {
+  name: string;
+  count: number;
+  done: boolean;
+}
+
+/** Folds consecutive calls to the same tool into one row and keeps only the latest rows. */
+export function summarizeActivity(
+  activity: LiveResponse["activity"],
+  visibleGroups = 4,
+): { earlierSteps: number; groups: ActivityGroup[] } {
+  const groups: ActivityGroup[] = [];
+  for (const step of Object.values(activity ?? {})) {
+    const last = groups.at(-1);
+    if (last?.name === step.name) {
+      last.count += 1;
+      last.done = step.done;
+    } else {
+      groups.push({ name: step.name, count: 1, done: step.done });
+    }
+  }
+  const hidden = groups.slice(0, Math.max(0, groups.length - visibleGroups));
+  return {
+    earlierSteps: hidden.reduce((total, group) => total + group.count, 0),
+    groups: groups.slice(hidden.length),
+  };
+}
+
 export function updateLiveResponses(
   current: Record<string, LiveResponse>,
   input: { runId: string; coworkerId: string; taskId: string; event: BaseEvent },

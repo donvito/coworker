@@ -159,7 +159,7 @@ export const toolCatalog = [
   {
     name: "computer.upload_file",
     label: "Copy file to computer",
-    description: "Copy a file from this coworker's workspace into the shared computer.",
+    description: "Copy a file from this coworker's workspace to the shared computer (workspace → computer). Never replaces an existing computer file unless overwrite is true.",
     risk: "medium",
     defaultPolicy: "automatic",
     volatile: true,
@@ -167,7 +167,7 @@ export const toolCatalog = [
   {
     name: "computer.download_file",
     label: "Copy file from computer",
-    description: "Copy a file from the shared computer into this coworker's workspace as an artifact.",
+    description: "Copy a file from the shared computer into this coworker's workspace as an artifact (computer → workspace).",
     risk: "medium",
     defaultPolicy: "automatic",
     volatile: true,

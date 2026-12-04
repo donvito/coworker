@@ -169,10 +169,11 @@ export const parameterSchemas: Record<string, ReturnType<typeof Type.Object>> = 
   "computer.upload_file": Type.Object({
     workspacePath: Type.String({ description: "Relative path of a file in your own workspace" }),
     computerPath: Type.Optional(Type.String({ description: "Destination inside the computer; defaults to /workspace/<name>" })),
+    overwrite: Type.Optional(Type.Boolean({ description: "Replace an existing file on the computer; defaults to false" })),
   }),
   "computer.download_file": Type.Object({
     computerPath: Type.String({ description: "File path inside the computer" }),
-    workspacePath: Type.Optional(Type.String({ description: "Relative destination in your own workspace" })),
+    workspacePath: Type.Optional(Type.String({ description: "Relative destination in your own workspace, such as report.pdf; defaults to the file name" })),
   }),
   "files.list": Type.Object({
     root: Type.Optional(Type.String({ description: "Root ID from files.roots; defaults to workspace" })),
