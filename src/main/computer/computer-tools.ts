@@ -4,7 +4,7 @@ import { z } from "zod";
 import { resolveWorkspacePath } from "@main/tools/workspace-path";
 import { resolveWorkspaceOutputPath } from "@main/tools/workspace-text";
 import type { ComputerManager } from "./computer-manager";
-import { workspacePath, type ComputerHandle } from "./provider";
+import { shellQuote, workspacePath, type ComputerHandle } from "./provider";
 
 const coordinate = z.number().int().min(0).max(8000);
 const computerPath = z
@@ -95,8 +95,9 @@ interface ScreenResult {
 }
 
 async function computerFileExists(handle: ComputerHandle, path: string): Promise<boolean> {
-  const entries = await handle.listFiles(posix.dirname(path)).catch(() => []);
-  return entries.some((entry) => entry.name === posix.basename(path));
+  // Asked directly, because directory listings are capped and would miss files in large folders.
+  const result = await handle.exec(`test -e ${shellQuote(path)} || test -L ${shellQuote(path)}`, { cwd: "/", timeoutMs: 15_000 });
+  return result.exitCode === 0;
 }
 
 /** Accepts an absolute path only when it already points inside the coworker's own workspace. */

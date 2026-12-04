@@ -69,6 +69,10 @@ class FakeProvider implements SandboxProvider {
       ref: ref ?? { id: `${this.id}-1` },
       exec: async (command) => {
         this.log.push(`exec:${command}`);
+        const probe = /^test -e '([^']+)'/.exec(command);
+        if (probe) {
+          return { exitCode: this.files.has(probe[1]!) ? 0 : 1, stdout: "", stderr: "", timedOut: false, truncated: false };
+        }
         return { exitCode: 0, stdout: "done\n", stderr: "", timedOut: false, truncated: false };
       },
       readFile: async (path) => {
