@@ -395,6 +395,42 @@ export function conversationTitle(
   return conversation.title;
 }
 
+/** Each coworker's newest user or assistant message in its direct conversations. */
+export function latestMessagesByCoworker(
+  messages: StoredMessage[],
+  conversations: Conversation[],
+): Map<string, StoredMessage> {
+  const owners = new Map<string, string>();
+  for (const conversation of conversations) {
+    const owner = conversation.coworkerId ?? conversation.memberIds[0];
+    if (conversation.kind === "direct" && owner) owners.set(conversation.id, owner);
+  }
+  const latest = new Map<string, StoredMessage>();
+  for (const message of messages) {
+    if (message.role !== "user" && message.role !== "assistant") continue;
+    const owner =
+      owners.get(message.conversationId) ??
+      (message.conversationId.startsWith("coworker:")
+        ? message.conversationId.slice("coworker:".length)
+        : undefined);
+    if (!owner || !message.content.trim()) continue;
+    const current = latest.get(owner);
+    if (!current || message.createdAt >= current.createdAt) latest.set(owner, message);
+  }
+  return latest;
+}
+
+/** One plain-text line for a roster row, e.g. "You: can you send the report?". */
+export function messageSnippet(message: StoredMessage): string {
+  const text = message.content
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`#>~|]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return message.role === "user" ? `You: ${text}` : text;
+}
+
 export function latestDirectConversation(
   conversations: Conversation[],
   coworkerId: string,
@@ -508,6 +544,7 @@ export function CoworkerDetailPage({
   skills,
   settings,
   modelEndpoints = [],
+  latestMessages = new Map(),
   initialConversationId = null,
   onBack,
   onOpenSettings,
@@ -532,6 +569,8 @@ export function CoworkerDetailPage({
   skills: Skill[];
   settings: AppSettings;
   modelEndpoints?: ModelEndpoint[];
+  /** Each coworker's newest chat message across the whole app, for roster snippets. */
+  latestMessages?: Map<string, StoredMessage>;
   initialConversationId?: string | null;
   onBack: () => void;
   onOpenSettings: () => void;
@@ -762,6 +801,7 @@ export function CoworkerDetailPage({
             approvals={approvals}
             artifacts={artifacts}
             allMessages={messages}
+            latestMessages={latestMessages}
             storedMessages={conversationMessages}
             imageAttachments={imageAttachments}
           messageImages={messageImages}
@@ -1792,6 +1832,7 @@ export function PinnedCoworkerChip({
 export function CoworkerRosterItem({
   coworker,
   latestTask,
+  latestMessage,
   waiting,
   selected,
   modelEndpoints = [],
@@ -1803,6 +1844,8 @@ export function CoworkerRosterItem({
 }: {
   coworker: Coworker;
   latestTask?: Task;
+  /** Newest chat message, shown as the row's snippet. */
+  latestMessage?: StoredMessage;
   waiting: number;
   selected: boolean;
   modelEndpoints?: ModelEndpoint[];
@@ -1817,6 +1860,10 @@ export function CoworkerRosterItem({
 }) {
   const working = coworker.runtimeStatus === "WORKING";
   const needsApproval = coworker.runtimeStatus === "WAITING_FOR_APPROVAL";
+  const lastActivity = [latestMessage?.createdAt, latestTask?.createdAt]
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .at(-1);
   const className = [
     "conversation-roster-item",
     selected ? "selected" : "",
@@ -1852,7 +1899,7 @@ export function CoworkerRosterItem({
             ) : null}
           </span>
           <span className="roster-item-end">
-            <time>{latestTask ? formatRosterTime(latestTask.createdAt) : "New"}</time>
+            <time>{lastActivity ? formatRosterTime(lastActivity) : "New"}</time>
             {showActions ? <CoworkerMoreButton coworker={coworker} onOpen={onOpenContextMenu} /> : null}
           </span>
         </span>
@@ -1875,7 +1922,8 @@ export function CoworkerRosterItem({
             <small className="roster-waiting">Waiting for your approval</small>
           ) : (
             <small>
-              {latestTask?.title ||
+              {(latestMessage && messageSnippet(latestMessage)) ||
+                latestTask?.title ||
                 coworker.description ||
                 "Ready to help."}
             </small>
@@ -1900,6 +1948,7 @@ function CoworkerSurface({
   approvals,
   artifacts,
   allMessages,
+  latestMessages,
   storedMessages,
   imageAttachments,
   messageImages = [],
@@ -1928,6 +1977,7 @@ function CoworkerSurface({
   approvals: Approval[];
   artifacts: Artifact[];
   allMessages: StoredMessage[];
+  latestMessages: Map<string, StoredMessage>;
   storedMessages: StoredMessage[];
   imageAttachments: TaskImageAttachmentSummary[];
   messageImages?: MessageImageSet[];
@@ -2990,6 +3040,7 @@ function CoworkerSurface({
                   key={item.id}
                   draggable={draggable}
                   latestTask={latestTask}
+                  latestMessage={latestMessages.get(item.id)}
                   modelEndpoints={modelEndpoints}
                   onOpenContextMenu={(position) => coworkerActions.openMenu(item, position)}
                   onSelect={() => onSelectCoworker(item)}

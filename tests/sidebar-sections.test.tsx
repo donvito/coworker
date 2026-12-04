@@ -2,7 +2,11 @@
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CoworkerRosterItem } from "@renderer/pages/CoworkerDetailPage";
+import {
+  CoworkerRosterItem,
+  latestMessagesByCoworker,
+  messageSnippet,
+} from "@renderer/pages/CoworkerDetailPage";
 import { RosterSectionGroup, coworkerDragType } from "@renderer/components/RosterSections";
 import { useCoworkerActions } from "@renderer/components/CoworkerActions";
 import {
@@ -18,7 +22,7 @@ import {
   toggleSectionCollapsed,
   unassignedSectionKey,
 } from "@renderer/lib/sidebar-sections";
-import type { Coworker } from "@shared/contracts";
+import type { Conversation, Coworker, Message } from "@shared/contracts";
 
 function coworker(id: string, name: string): Coworker {
   return {
@@ -72,6 +76,59 @@ describe("sidebar section state", () => {
         collapsed: ["s", "gone", unassignedSectionKey],
       }),
     ).toEqual({ sections: [{ id: "s", name: "S" }], assignments: { a: "s" }, collapsed: ["s", unassignedSectionKey] });
+  });
+});
+
+function message(id: string, conversationId: string, role: Message["role"], content: string, createdAt: string): Message {
+  return {
+    id, conversationId, coworkerId: null, authorName: role, taskId: null, role, content,
+    mentionedCoworkerIds: [], createdAt,
+  };
+}
+
+describe("roster conversation snippets", () => {
+  const conversations: Conversation[] = [
+    {
+      id: "c1", coworkerId: "ava", kind: "direct", memberIds: ["ava"], title: "", archivedAt: null,
+      createdAt: "2026-08-24T00:00:00.000Z", updatedAt: "2026-08-24T00:00:00.000Z",
+    },
+    {
+      id: "g1", coworkerId: null, kind: "group", memberIds: ["ava", "ben"], title: "", archivedAt: null,
+      createdAt: "2026-08-24T00:00:00.000Z", updatedAt: "2026-08-24T00:00:00.000Z",
+    },
+  ];
+
+  it("picks each coworker's newest direct user or assistant message", () => {
+    const latest = latestMessagesByCoworker(
+      [
+        message("1", "c1", "user", "hi", "2026-08-24T01:00:00.000Z"),
+        message("2", "c1", "assistant", "Done **already**", "2026-08-24T02:00:00.000Z"),
+        message("3", "c1", "tool", "tool output", "2026-08-24T03:00:00.000Z"),
+        message("4", "g1", "user", "group chat", "2026-08-24T04:00:00.000Z"),
+        message("5", "coworker:ben", "user", "legacy thread", "2026-08-24T05:00:00.000Z"),
+      ],
+      conversations,
+    );
+    expect(latest.get("ava")?.id).toBe("2");
+    expect(latest.get("ben")?.id).toBe("5");
+    expect(messageSnippet(latest.get("ava")!)).toBe("Done already");
+    expect(messageSnippet(latest.get("ben")!)).toBe("You: legacy thread");
+  });
+
+  it("shows the latest message in place of the description", () => {
+    render(
+      <CoworkerRosterItem
+        coworker={coworker("ava", "Ava")}
+        latestMessage={message("1", "c1", "user", "Send the  report\nplease", "2026-08-24T01:00:00.000Z")}
+        onOpenContextMenu={vi.fn()}
+        onSelect={vi.fn()}
+        selected={false}
+        showDetails={false}
+        waiting={0}
+      />,
+    );
+    expect(screen.getByText("You: Send the report please")).toBeTruthy();
+    expect(screen.queryByText("Ava description")).toBeNull();
   });
 });
 

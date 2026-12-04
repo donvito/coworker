@@ -7,7 +7,7 @@ import { defaultCoworkerId, rememberOpenedCoworker } from "./lib/pinned-coworker
 import type { PageId } from "./navigation";
 import { ActivityPage } from "./pages/ActivityPage";
 import { ApprovalsPage } from "./pages/ApprovalsPage";
-import { CoworkerDetailPage } from "./pages/CoworkerDetailPage";
+import { CoworkerDetailPage, latestMessagesByCoworker } from "./pages/CoworkerDetailPage";
 import { CoworkersPage } from "./pages/CoworkersPage";
 import { FilesPage } from "./pages/FilesPage";
 import { HomePage } from "./pages/HomePage";
@@ -162,6 +162,7 @@ export default function App() {
             (attachment) => attachment.coworkerId === selectedCoworker.id,
           )}
           messageImages={snapshot.messageImages}
+          latestMessages={latestMessagesByCoworker(snapshot.messages, snapshot.conversations)}
           schedules={snapshot.schedules.filter(
             (schedule) => schedule.coworkerId === selectedCoworker.id,
           )}
