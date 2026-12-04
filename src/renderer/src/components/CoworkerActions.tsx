@@ -258,7 +258,7 @@ export function useCoworkerActions({
                 aria-expanded={moveOpen}
                 aria-haspopup="menu"
                 className={moveOpen ? "context-menu-has-submenu open" : "context-menu-has-submenu"}
-                onClick={() => setMoveOpen((open) => !open)}
+                onClick={openMove}
                 role="menuitem"
                 type="button"
               >
