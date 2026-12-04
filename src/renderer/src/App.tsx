@@ -78,6 +78,12 @@ export default function App() {
     setFocusConversationId(null);
   }
 
+  function openComputerSettings() {
+    setSettingsTab("computer");
+    setPage("settings");
+    setSelectedCoworkerId(null);
+  }
+
   function openModelSettings() {
     setSettingsTab("models");
     setPage("settings");
@@ -169,6 +175,7 @@ export default function App() {
           onChanged={refresh}
           onOpenApprovals={() => navigate("approvals")}
           onOpenModelSettings={openModelSettings}
+          onOpenComputerSettings={openComputerSettings}
           onRemoved={() => setSelectedCoworkerId(null)}
           onSelectCoworker={(coworker) => openCoworker(coworker.id)}
         />

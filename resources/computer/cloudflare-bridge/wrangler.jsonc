@@ -1,0 +1,26 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "coworker-computer-bridge",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-01-01",
+	"observability": { "enabled": true },
+	"containers": [
+		{
+			"class_name": "CoworkerComputer",
+			"scheduling_policy": "durable_object",
+			"instance_type": "standard-2",
+			"images": {
+				"base": {
+					"dockerfile": "../docker/Dockerfile",
+					"build_context": "../docker"
+				}
+			}
+		}
+	],
+	"durable_objects": {
+		"bindings": [{ "class_name": "CoworkerComputer", "name": "COMPUTER" }]
+	},
+	"exports": {
+		"CoworkerComputer": { "type": "durable-object", "storage": "sqlite" }
+	}
+}

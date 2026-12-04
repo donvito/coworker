@@ -13,6 +13,17 @@ export const skillToolCapabilities = {
     "browser.act",
     "browser.close",
   ],
+  "computer-use": [
+    "computer.start_session",
+    "computer.screenshot",
+    "computer.act",
+    "computer.execute",
+    "computer.list_files",
+    "computer.read_file",
+    "computer.write_file",
+    "computer.upload_file",
+    "computer.download_file",
+  ],
 } as const satisfies Record<string, readonly string[]>;
 
 export const defaultEnabledBundledSkillNames = new Set([

@@ -156,8 +156,9 @@ function createMainWindow(): BrowserWindow {
     const requested = new URL(url);
     if (requested.origin !== current.origin) event.preventDefault();
   });
-  window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => {
-    callback(false);
+  window.webContents.session.setPermissionRequestHandler((_contents, permission, callback) => {
+    // Full screen is used by the shared computer's desktop view; everything else stays denied.
+    callback(permission === "fullscreen");
   });
   window.webContents.on("console-message", (details) => {
     if (details.level !== "error" && details.level !== "warning") return;

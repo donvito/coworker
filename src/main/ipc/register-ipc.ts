@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { computerProviderIds } from "@shared/computer";
+import { computerSettingsSchema } from "@main/computer/computer-manager";
 import { writeFile, rename, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { runSkillScript } from "@main/integrations/skill-script-runner";
@@ -170,6 +172,66 @@ export function registerIpc(input: {
     clipboard.writeText(text);
   });
 
+  const computer = input.service.computer;
+  const computerProvider = z.enum(computerProviderIds);
+  const computerPath = z.string().min(1).max(1000).startsWith("/");
+  handle(ipcChannels.computerState, () => computer.state());
+  handle(ipcChannels.computerSettings, () => computer.getSettings());
+  handle(ipcChannels.computerUpdateSettings, (_event, patch) =>
+    computer.updateSettings(computerSettingsSchema.partial().parse(patch)),
+  );
+  handle(ipcChannels.computerSetCredential, (_event, provider, apiKey) =>
+    computer.setCredential(
+      computerProvider.parse(provider),
+      z.string().trim().min(1).max(500).nullable().parse(apiKey),
+    ),
+  );
+  handle(ipcChannels.computerTest, (_event, provider, apiKey, bridgeUrl) =>
+    computer.test(
+      computerProvider.parse(provider),
+      z.string().trim().max(500).optional().parse(apiKey ?? undefined),
+      z.string().trim().max(500).optional().parse(bridgeUrl ?? undefined),
+    ),
+  );
+  handle(ipcChannels.computerStart, () => computer.start());
+  handle(ipcChannels.computerStop, () => computer.stop());
+  handle(ipcChannels.computerRestart, () => computer.restart());
+  handle(ipcChannels.computerDestroy, (_event, provider) =>
+    computer.destroy(computerProvider.parse(provider)),
+  );
+  handle(ipcChannels.computerConnectDesktop, () => computer.desktopConnection());
+  handle(ipcChannels.computerTakeControl, () => computer.takeUserControl());
+  handle(ipcChannels.computerReleaseControl, () => computer.releaseUserControl());
+  handle(ipcChannels.computerExecute, async (_event, command) =>
+    (await computer.running()).exec(z.string().min(1).max(20_000).parse(command), { timeoutMs: 120_000 }),
+  );
+  handle(ipcChannels.computerListFiles, async (_event, path) =>
+    (await computer.running()).listFiles(computerPath.parse(path)),
+  );
+  handle(ipcChannels.computerUpload, async () => {
+    const window = input.getMainWindow();
+    const options = { title: "Upload to the computer", properties: ["openFile", "multiSelections"] as Array<"openFile" | "multiSelections"> };
+    const picked = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
+    if (picked.canceled) return [];
+    const handleRef = await computer.running();
+    const names: string[] = [];
+    for (const filePath of picked.filePaths) {
+      const info = await stat(filePath);
+      if (info.size > 100 * 1024 * 1024) throw new Error(`${basename(filePath)} is larger than 100 MB`);
+      await handleRef.writeFile(`/workspace/${basename(filePath)}`, await readFile(filePath));
+      names.push(basename(filePath));
+    }
+    return names;
+  });
+  handle(ipcChannels.computerDownload, async (_event, path) => {
+    const source = computerPath.parse(path);
+    const window = input.getMainWindow();
+    const options = { title: "Save file from the computer", defaultPath: source.split("/").at(-1) };
+    const picked = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
+    if (picked.canceled || !picked.filePath) return false;
+    await writeFile(picked.filePath, await (await computer.running()).readFile(source));
+    return true;
+  });
   handle(ipcChannels.browserClearProfile, (_event, id) =>
     input.service.clearCoworkerBrowserProfile(idSchema.parse(id)),
   );

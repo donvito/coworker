@@ -62,9 +62,19 @@ See the [memory guide](memory.md) for examples, limits, and privacy details.
 ## Skills
 
 - Agent Skills-compatible global skill library with per-coworker enablement
-- Bundled skills include `web-search`, `search-result-images`, `document-authoring`, and `coworker-memory`
+- Bundled skills include `web-search`, `search-result-images`, `document-authoring`, `coworker-memory`, and `computer-use`
 - Install by uploading a `SKILL.md`, from an HTTPS URL in Settings, or by pasting a skill URL into chat
 - Metadata is exposed to the model first; full instructions load on demand through a controlled skill reader
+
+## Shared computer
+
+- Optional sandboxed Linux computer shared by all coworkers: desktop, Chromium, terminal, and persistent files
+- Docker on this machine, E2B, or Daytona (Cloudflare coming soon)
+- Off by default; the bundled `computer-use` skill is enabled per coworker, and each task needs an approval
+- Computer tab with the live desktop, Take control / Return control, terminal, files, and start/stop/restart
+- Idle stop, and switching provider never deletes an existing computer
+
+See the [shared computer guide](computer.md) for setup and how coworkers use it.
 
 ## Telegram
 

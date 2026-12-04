@@ -33,6 +33,13 @@ import { resolveMessagingIntegration, resolvedMessagingThread } from "@main/inte
 import { requestContextForTask } from "@shared/request-context";
 import { resolveSharedFolderPath } from "./shared-folders";
 import { resolveWorkspacePath } from "./workspace-path";
+import type { ComputerManager } from "@main/computer/computer-manager";
+import {
+  computerAuditArguments,
+  computerToolSchemas,
+  executeComputerTool,
+  isComputerTool,
+} from "@main/computer/computer-tools";
 import { editWorkspaceText, prepareWorkspaceTextMutation, readWorkspaceText, writeWorkspaceText } from "./workspace-text";
 import { validateWorkspaceTextApprovalEdit, workspaceTextApproval } from "@shared/workspace-text-approval";
 import { searchWeb } from "@main/integrations/web-search";
@@ -111,6 +118,7 @@ const browserActionSchema = z.discriminatedUnion("kind", [
 ]);
 
 const schemas = {
+  ...computerToolSchemas,
   "skills.run": scriptRequestSchema,
   "files.roots": z.object({}),
   "coworkers.list": z.object({}),
@@ -294,6 +302,7 @@ export type ToolGatewayResult =
 export interface ToolGatewayActions {
   createSchedule?: (input: CreateScheduleInput) => Schedule;
   browser?: BrowserAutomationService;
+  computer?: ComputerManager;
   peers?: PeerMessaging;
 }
 
@@ -320,6 +329,10 @@ function approvalSummary(toolName: string, args: unknown): string {
       const origin = parsed.data.startUrl ? ` at ${new URL(parsed.data.startUrl).origin}` : "";
       return `Allow browser control${origin} for “${parsed.data.goal}”`;
     }
+  }
+  if (toolName === "computer.start_session") {
+    const parsed = schemas["computer.start_session"].safeParse(args);
+    if (parsed.success) return `Allow use of the shared computer for “${parsed.data.goal}”`;
   }
   if (toolName === "email.send") {
     const parsed = schemas["email.send"].safeParse(args);
@@ -370,6 +383,7 @@ function approvalSummary(toolName: string, args: unknown): string {
 }
 
 function auditArguments(toolName: string, args: unknown): unknown {
+  if (toolName.startsWith("computer.")) return computerAuditArguments(toolName, args);
   if (toolName !== "browser.act") return args;
   const parsed = schemas["browser.act"].safeParse(args);
   if (!parsed.success || parsed.data.action.kind !== "fill") return args;
@@ -1195,12 +1209,34 @@ export class ToolGateway {
           fetchImpl: this.options.discordFetch,
         });
       }
-      default:
+      default: {
+        if (isComputerTool(toolCall.toolName)) {
+          if (!this.actions.computer) throw new Error("The shared computer is unavailable");
+          const result = await executeComputerTool(this.actions.computer, toolCall.toolName, rawArgs, {
+            taskId: toolCall.taskId,
+            coworkerId: coworker.id,
+            coworkerWorkspacePath: coworker.workspacePath,
+          });
+          if (toolCall.toolName === "computer.download_file") {
+            const saved = result as { workspacePath: string; filePath: string; bytes: number };
+            const artifact = this.database.createArtifact({
+              taskId: toolCall.taskId,
+              coworkerId: coworker.id,
+              name: posix.basename(saved.workspacePath),
+              mimeType: "application/octet-stream",
+              filePath: saved.filePath,
+            });
+            return { workspacePath: saved.workspacePath, bytes: saved.bytes, artifactId: artifact.id };
+          }
+          return result;
+        }
         throw new Error(`Unknown or uncontrolled tool: ${toolCall.toolName}`);
+      }
     }
   }
 
   releaseBrowserTask(taskId: string): void {
     this.actions.browser?.releaseTask(taskId);
+    this.actions.computer?.releaseTask(taskId);
   }
 }

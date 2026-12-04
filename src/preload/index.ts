@@ -27,6 +27,26 @@ const api: DesktopApi = {
     update: (id, input) => ipcRenderer.invoke(ipcChannels.coworkersUpdate, id, input),
     remove: (id) => ipcRenderer.invoke(ipcChannels.coworkersRemove, id),
   },
+  computer: {
+    getState: () => ipcRenderer.invoke(ipcChannels.computerState),
+    getSettings: () => ipcRenderer.invoke(ipcChannels.computerSettings),
+    updateSettings: (patch) => ipcRenderer.invoke(ipcChannels.computerUpdateSettings, patch),
+    setCredential: (provider, apiKey) =>
+      ipcRenderer.invoke(ipcChannels.computerSetCredential, provider, apiKey),
+    test: (provider, apiKey, bridgeUrl) =>
+      ipcRenderer.invoke(ipcChannels.computerTest, provider, apiKey, bridgeUrl),
+    start: () => ipcRenderer.invoke(ipcChannels.computerStart),
+    stop: () => ipcRenderer.invoke(ipcChannels.computerStop),
+    restart: () => ipcRenderer.invoke(ipcChannels.computerRestart),
+    destroy: (provider) => ipcRenderer.invoke(ipcChannels.computerDestroy, provider),
+    connectDesktop: () => ipcRenderer.invoke(ipcChannels.computerConnectDesktop),
+    takeControl: () => ipcRenderer.invoke(ipcChannels.computerTakeControl),
+    releaseControl: () => ipcRenderer.invoke(ipcChannels.computerReleaseControl),
+    execute: (command) => ipcRenderer.invoke(ipcChannels.computerExecute, command),
+    listFiles: (path) => ipcRenderer.invoke(ipcChannels.computerListFiles, path),
+    upload: () => ipcRenderer.invoke(ipcChannels.computerUpload),
+    download: (path) => ipcRenderer.invoke(ipcChannels.computerDownload, path),
+  },
   browser: {
     clearProfile: (coworkerId) =>
       ipcRenderer.invoke(ipcChannels.browserClearProfile, coworkerId),

@@ -6264,7 +6264,7 @@ button.chat-inline-image {
   position: relative;
   z-index: 13;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   min-height: 52px;
   padding: 5px 7px 0;
   background: color-mix(in srgb, var(--white) 72%, transparent);
@@ -11149,4 +11149,345 @@ button.message-image-card:focus-visible {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Shared computer */
+.conversation-layout .conversation-right-rail.computer-open {
+  width: clamp(340px, 46vw, 860px);
+}
+
+.computer-panel {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.computer-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 59px;
+  padding: 11px 13px 9px;
+  border-bottom: 1px solid var(--line);
+}
+
+.computer-panel-head > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.computer-panel-head strong {
+  font-size: 13px;
+}
+
+.computer-panel-head small,
+.computer-muted {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.computer-panel-actions,
+.computer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.computer-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.computer-btn.active {
+  border-color: var(--forest);
+}
+
+.computer-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  background: var(--ink-faint);
+  border-radius: 50%;
+}
+
+.computer-dot.running {
+  background: var(--success-fill);
+}
+
+.computer-dot.starting,
+.computer-dot.stopping {
+  background: var(--amber);
+}
+
+.computer-dot.error {
+  background: var(--red-fill);
+}
+
+.computer-error {
+  margin: 8px 13px 0;
+  padding: 8px 10px;
+  color: var(--red);
+  font-size: 12px;
+  background: var(--red-soft);
+  border: 1px solid var(--red-line);
+  border-radius: 8px;
+}
+
+.computer-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 24px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.computer-empty svg {
+  width: 28px;
+  height: 28px;
+}
+
+.computer-empty strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.computer-empty p {
+  max-width: 300px;
+  margin: 0;
+}
+
+.computer-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 13px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.computer-control.user {
+  background: var(--amber-soft);
+}
+
+.computer-control.agent {
+  background: var(--blue-faint);
+}
+
+.computer-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: #14181c;
+}
+
+.computer-stage:fullscreen {
+  width: 100vw;
+  height: 100vh;
+}
+
+.computer-stage:fullscreen .computer-desktop {
+  flex: 1;
+  aspect-ratio: auto;
+}
+
+.computer-stage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 6px 10px;
+  color: #e7ecef;
+  font-size: 12px;
+  background: #1f262c;
+}
+
+.computer-stage-bar > span {
+  margin-right: auto;
+}
+
+.computer-desktop {
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 16 / 10;
+}
+
+.computer-desktop.interactive {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+
+.computer-desktop-screen {
+  position: absolute;
+  inset: 0;
+}
+
+.computer-desktop-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  color: #d5dde2;
+  font-size: 12px;
+  text-align: center;
+  background: rgba(20, 24, 28, 0.85);
+}
+
+.computer-toolbar {
+  padding: 8px 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.computer-terminal,
+.computer-files {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 13px 13px;
+}
+
+.computer-terminal-log {
+  max-height: 240px;
+  min-height: 80px;
+  padding: 8px;
+  overflow: auto;
+  color: #d5dde2;
+  background: #14181c;
+  border-radius: 8px;
+}
+
+.computer-terminal-log pre {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.computer-terminal-log pre.computer-terminal-command {
+  color: #8fd3a8;
+}
+
+.computer-terminal-log pre.failed {
+  color: #f0a7a7;
+}
+
+.computer-terminal form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.computer-terminal input {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.computer-files-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.computer-files-bar code {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.computer-files ul,
+.computer-saved-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.computer-files li button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  color: var(--ink);
+  font-size: 12px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+
+.computer-files li button:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.computer-files li button span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.computer-files li svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+}
+
+.computer-settings h3 {
+  margin: 28px 0 8px;
+  font-size: 15px;
+}
+
+.computer-settings .settings-row input:not([type="checkbox"]),
+.computer-settings .settings-row select {
+  width: 260px;
+  max-width: 50%;
+}
+
+.computer-resource-inputs {
+  display: flex;
+  gap: 6px;
+}
+
+.computer-settings .computer-resource-inputs input {
+  width: 84px;
+  max-width: none;
+}
+
+.computer-saved-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.computer-saved-list li > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.computer-saved-list small {
+  color: var(--ink-soft);
+  font-size: 12px;
 }

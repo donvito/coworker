@@ -116,6 +116,14 @@ import { DiscordBridgeManager } from "@main/integrations/discord-bridge";
 import { DISCUSSION_PASS_MARKER, isDiscussionPass } from "@shared/discussion";
 import { defaultEnabledBundledSkillNames } from "@shared/skill-capabilities";
 import { BrowserAutomationService } from "@main/integrations/browser-automation";
+import { ComputerManager } from "@main/computer/computer-manager";
+import type { SandboxProvider } from "@main/computer/provider";
+import type { ComputerProviderId } from "@shared/computer";
+import { existsSync } from "node:fs";
+import { CloudflareProvider } from "@main/computer/cloudflare-provider";
+import { DaytonaProvider } from "@main/computer/daytona-provider";
+import { DockerProvider } from "@main/computer/docker-provider";
+import { E2BProvider } from "@main/computer/e2b-provider";
 import { memoryFile, type UpdateMemoryInput } from "@shared/workspace-context";
 import { configureDiscordSchema, configureTelegramSchema, updateMemorySchema } from "@shared/validation";
 import { readWorkspaceText, writeWorkspaceText } from "@main/tools/workspace-text";
@@ -128,6 +136,8 @@ export interface DesktopAppServiceOptions {
   applicationLogger?: ApplicationLogger;
   database?: CoworkerDatabase;
   credentials: CredentialStore;
+  /** Test hook replacing the real sandbox providers. */
+  computerProviders?: Record<ComputerProviderId, SandboxProvider>;
   workerFactory?: () => Worker;
   onSettingsChanged?: (settings: AppSettings) => void | Promise<void>;
   /** Test hooks for the Telegram bridge (fake fetch, short poll windows). */
@@ -190,6 +200,7 @@ export class DesktopAppService {
   readonly discord: DiscordBridgeManager;
   readonly tools: ToolGateway;
   readonly browser: BrowserAutomationService;
+  readonly computer: ComputerManager;
   readonly peers: PeerMessaging;
   readonly providerErrors: ProviderErrorLogger;
   readonly liveEvents = new RunEventJournal();
@@ -207,6 +218,32 @@ export class DesktopAppService {
       join(options.dataPath, "logs", "provider-errors.jsonl"),
     );
     this.browser = new BrowserAutomationService(options.dataPath);
+    const resourcesPath = Reflect.get(process, "resourcesPath");
+    const computerResource = (name: string) => {
+      const packaged = typeof resourcesPath === "string" ? join(resourcesPath, "computer", name) : null;
+      return packaged && existsSync(packaged) ? packaged : join(process.cwd(), "resources", "computer", name);
+    };
+    this.computer = new ComputerManager({
+      store: {
+        get: (key) => this.database.getSettingValue(key),
+        set: (key, value) => this.database.setSettingValue(key, value),
+      },
+      credentials: options.credentials,
+      providers: options.computerProviders ?? {
+        docker: new DockerProvider(computerResource("docker")),
+        e2b: new E2BProvider(),
+        daytona: new DaytonaProvider(computerResource("daytona")),
+        cloudflare: new CloudflareProvider(),
+      },
+      emit: (state) => this.emit({ type: "computer.changed", state }),
+      coworkerName: (id) => {
+        try {
+          return this.database.getCoworker(id).name;
+        } catch {
+          return "Another coworker";
+        }
+      },
+    });
     this.remoteImages = new RemoteImageLoader(options.remoteImages);
     this.peers = new PeerMessaging({
       database: this.database,
@@ -221,6 +258,7 @@ export class DesktopAppService {
       {
         createSchedule: (input) => this.createSchedule(input),
         browser: this.browser,
+        computer: this.computer,
         peers: this.peers,
       },
       {
@@ -296,6 +334,7 @@ export class DesktopAppService {
       });
     }
     this.seedSkills();
+    await this.computer.initialize();
     await this.seedCoworkers();
     this.database.migrateIntegrationRouting();
     this.database.migrateMessagingConnectionLimits();
@@ -351,6 +390,7 @@ export class DesktopAppService {
     await this.discord.stop();
     await this.runtime.stopAll();
     await this.browser.closeAll();
+    await this.computer.shutdown();
     this.database.close();
     this.initialized = false;
   }

@@ -1,0 +1,27 @@
+#!/bin/bash
+# Starts the X display, desktop session, VNC server, and WebSocket bridge.
+set -u
+export DISPLAY=:0
+RESOLUTION="${RESOLUTION:-1280x800}"
+
+rm -f /tmp/.X0-lock /tmp/.X11-unix/X0
+Xvfb :0 -screen 0 "${RESOLUTION}x24" -nolisten tcp &
+for _ in $(seq 1 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.1; done
+
+dbus-launch --exit-with-session startxfce4 >/tmp/xfce.log 2>&1 &
+
+mkdir -p "$HOME/.vnc"
+if [ -n "${VNC_PASSWORD:-}" ]; then
+  x11vnc -storepasswd "$VNC_PASSWORD" "$HOME/.vnc/passwd" >/dev/null
+  AUTH="-rfbauth $HOME/.vnc/passwd"
+else
+  AUTH="-nopw"
+fi
+x11vnc -display :0 -forever -shared -noxdamage -rfbport 5900 -localhost $AUTH >/tmp/x11vnc.log 2>&1 &
+
+# Only hosts that reach the computer over HTTP need the agent.
+if [ "${COWORKER_AGENT:-}" = "1" ]; then
+  coworker-agent >/tmp/coworker-agent.log 2>&1 &
+fi
+
+exec websockify --web /usr/share/novnc 6080 localhost:5900

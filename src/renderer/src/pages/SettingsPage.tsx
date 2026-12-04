@@ -26,6 +26,7 @@ import {
 import { AppearanceControls } from "../components/AppearanceControls";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
+import { ComputerSettingsSection } from "../computer/ComputerSettingsSection";
 import { ModelSelector } from "../components/ModelSelector";
 import { PageHeader } from "../components/Primitives";
 import { readableError } from "../lib/errors";
@@ -35,6 +36,7 @@ export type SettingsTab =
   | "general"
   | "models"
   | "web-search"
+  | "computer"
   | "skills"
   | "integrations"
   | "archived"
@@ -44,6 +46,7 @@ const settingsTabLabels: Record<SettingsTab, string> = {
   general: "General",
   models: "Model Providers",
   "web-search": "Web search",
+  computer: "Computer",
   skills: "Skills",
   integrations: "Channels",
   archived: "Archived",
@@ -1209,6 +1212,8 @@ export function SettingsPage({
             </section>
           ) : null}
 
+          {tab === "computer" ? <ComputerSettingsSection /> : null}
+
           {tab === "integrations" ? (
             <section className="settings-section">
               <h2>Email delivery</h2>
@@ -1471,6 +1476,7 @@ export function SettingsPage({
 function credentialLocation(key: string): { label: string; tab: SettingsTab } {
   const webSearch = webSearchProviders.find((provider) => key === `web-search:${provider}`);
   if (webSearch) return { label: `${providerLabel(webSearch)} web search key`, tab: "web-search" };
+  if (key.startsWith("computer:")) return { label: "Computer provider credential", tab: "computer" };
   if (key === "integration:email:resend") return { label: "Resend email key", tab: "integrations" };
   const model = remoteModelProviderDefinitions.find(
     (provider) =>
