@@ -76,7 +76,7 @@ describe("sidebar section state", () => {
 });
 
 describe("compact roster rows", () => {
-  it("hides the role chip and model badge but keeps the name and a one-line summary", () => {
+  it("hides the role chip and model badge but keeps the name and description", () => {
     const ava = coworker("ava", "Ava");
     const { container, rerender } = render(
       <CoworkerRosterItem coworker={ava} onOpenContextMenu={vi.fn()} onSelect={vi.fn()} selected={false} waiting={0} />,
@@ -98,7 +98,7 @@ describe("compact roster rows", () => {
     expect(container.querySelector(".coworker-model-badge")).toBeNull();
     expect(container.querySelector(".conversation-roster-item.compact")).not.toBeNull();
     expect(screen.getByText("Ava")).toBeTruthy();
-    expect(screen.getByText("Ava role")).toBeTruthy();
+    expect(screen.getByText("Ava description")).toBeTruthy();
   });
 });
 

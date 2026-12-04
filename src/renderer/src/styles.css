@@ -11518,7 +11518,7 @@ button.message-image-card:focus-visible {
   font-size: 12px;
 }
 
-/* Compact roster rows: name and latest activity only. */
+/* Compact roster rows: no role chip or model badge. */
 .conversation-roster-item.compact {
   min-height: 52px;
   padding: 6px 9px;

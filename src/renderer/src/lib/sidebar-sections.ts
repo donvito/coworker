@@ -180,13 +180,13 @@ export function useSidebarSections() {
 
 const detailsKey = "roster-show-details";
 
-/** Whether roster rows show the role and model (default) or only the name and latest activity. */
+/** Whether roster rows show the role and model; hidden by default. */
 export function useRosterDetails() {
   const [showDetails, setShowDetails] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem(detailsKey) !== "false";
+      return window.localStorage.getItem(detailsKey) === "true";
     } catch {
-      return true;
+      return false;
     }
   });
   const toggleDetails = useCallback(() => {

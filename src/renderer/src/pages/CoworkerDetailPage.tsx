@@ -1808,7 +1808,7 @@ export function CoworkerRosterItem({
   modelEndpoints?: ModelEndpoint[];
   /** Whether this list offers the coworker actions menu (⋯ and right-click). */
   showActions?: boolean;
-  /** Shows the role and model; off, the row is just the name and latest activity. */
+  /** Shows the role chip and model badge alongside the name and latest activity. */
   showDetails?: boolean;
   /** Lets the row be dragged into a sidebar section. */
   draggable?: boolean;
@@ -1876,7 +1876,7 @@ export function CoworkerRosterItem({
           ) : (
             <small>
               {latestTask?.title ||
-                (showDetails ? coworker.description : coworker.role) ||
+                coworker.description ||
                 "Ready to help."}
             </small>
           )}
