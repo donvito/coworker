@@ -3064,7 +3064,11 @@ function CoworkerSurface({
                       label={section.name}
                       onDropCoworker={(id) => updateSections((state) => assignToSection(state, id, section.id))}
                       onOpenMenu={(position) => sectionActions.openSectionMenu(section.id, position)}
-                      onToggle={() => updateSections((state) => toggleSectionCollapsed(state, section.id))}
+                      onToggle={
+                        searching
+                          ? undefined
+                          : () => updateSections((state) => toggleSectionCollapsed(state, section.id))
+                      }
                     >
                       {members.map((item) => renderCoworker(item, true))}
                     </RosterSectionGroup>
@@ -3078,8 +3082,10 @@ function CoworkerSurface({
                       emptyHint="Drag coworkers here to take them out of a section"
                       label="Coworkers"
                       onDropCoworker={(id) => updateSections((state) => assignToSection(state, id, null))}
-                      onToggle={() =>
-                        updateSections((state) => toggleSectionCollapsed(state, unassignedSectionKey))
+                      onToggle={
+                        searching
+                          ? undefined
+                          : () => updateSections((state) => toggleSectionCollapsed(state, unassignedSectionKey))
                       }
                     >
                       {grouped.unassigned.map((item) => renderCoworker(item, true))}

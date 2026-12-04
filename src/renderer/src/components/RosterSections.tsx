@@ -105,7 +105,8 @@ export function RosterSectionGroup({
   count: number;
   collapsed: boolean;
   emptyHint?: string;
-  onToggle: () => void;
+  /** Omitted while searching: sections are force-expanded then. */
+  onToggle?: () => void;
   onDropCoworker: (coworkerId: string) => void;
   onOpenMenu?: (position: MenuPosition) => void;
   children: ReactNode;
@@ -147,6 +148,7 @@ export function RosterSectionGroup({
         <button
           aria-expanded={!collapsed}
           className="roster-group-toggle"
+          disabled={!onToggle}
           onClick={onToggle}
           title={collapsed ? `Show ${label}` : `Hide ${label}`}
           type="button"

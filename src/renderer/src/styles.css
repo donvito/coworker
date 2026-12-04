@@ -11666,3 +11666,7 @@ button.message-image-card:focus-visible {
 .coworker-context-menu .icon-down {
   transform: rotate(90deg);
 }
+
+.roster-group-toggle:disabled {
+  cursor: default;
+}
