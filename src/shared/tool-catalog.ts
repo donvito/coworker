@@ -159,7 +159,7 @@ export const toolCatalog = [
   {
     name: "computer.upload_file",
     label: "Copy file to computer",
-    description: "Copy a file from this coworker's workspace to the shared computer (workspace → computer). Never replaces an existing computer file unless overwrite is true.",
+    description: "Copy a file from this coworker's workspace to the shared computer (workspace → computer). Not a way to make a file on the computer: make it there with computer.execute or computer.write_file. Never replaces an existing computer file unless overwrite is true.",
     risk: "medium",
     defaultPolicy: "automatic",
     volatile: true,
@@ -233,7 +233,7 @@ export const toolCatalog = [
     name: "documents.export",
     label: "Export office document",
     description:
-      "Create PDF, Word DOCX, Excel XLSX, CSV, or PowerPoint PPTX files directly from polished semantic Markdown, or convert an existing Markdown/text workspace file. Use a Markdown table with a header row for Excel or CSV. For new documents, supply the final content and name so no intermediate Markdown file is created. Files are created in this coworker's workspace, never on the shared computer.",
+      "Create PDF, Word DOCX, Excel XLSX, CSV, or PowerPoint PPTX files directly from polished semantic Markdown, or convert an existing Markdown/text workspace file. Use a Markdown table with a header row for Excel or CSV. For new documents, supply the final content and name so no intermediate Markdown file is created. Files are created in this coworker's workspace, never on the shared computer; when the user wants the file made on the computer, make it there with the computer tools instead.",
     risk: "medium",
     defaultPolicy: "automatic",
   },

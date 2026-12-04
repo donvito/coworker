@@ -199,6 +199,33 @@ class DaytonaComputer implements ComputerHandle {
   }
 }
 
+function desktopNotReady(error: unknown): boolean {
+  return (
+    (error instanceof Error && error.name === "DesktopNotReadyError") ||
+    /DESKTOP_NOT_READY|computeruse\/restart/i.test(errorMessage(error))
+  );
+}
+
+/** A resumed sandbox's window manager can miss Daytona's startup deadline; one restart recovers it. */
+export async function startDesktop(
+  sandbox: Pick<Sandbox, "computerUse">,
+  resolution: { width: number; height: number },
+  onProgress: (message: string) => void,
+): Promise<void> {
+  try {
+    await sandbox.computerUse.start({ resolution });
+    return;
+  } catch (error) {
+    if (!desktopNotReady(error)) {
+      // A desktop that is already running keeps its size; anything else is a real failure.
+      if (!/conflict|already|409/i.test(errorMessage(error))) throw error;
+      return;
+    }
+  }
+  onProgress("Restarting the desktop…");
+  await sandbox.computerUse.restart({ resolution });
+}
+
 export class DaytonaProvider implements SandboxProvider {
   readonly id = "daytona" as const;
 
@@ -277,12 +304,7 @@ export class DaytonaProvider implements SandboxProvider {
       if (!sandbox) throw new Error("Daytona did not return a sandbox");
       context.onProgress("Starting the desktop…");
       const resolution = nearestDaytonaResolution(settings.resolution);
-      try {
-        await sandbox.computerUse.start({ resolution });
-      } catch (error) {
-        // A desktop that is already running keeps its size; anything else is a real failure.
-        if (!/conflict|already|409/i.test(errorMessage(error))) throw error;
-      }
+      await startDesktop(sandbox, resolution, context.onProgress);
       const computer = new DaytonaComputer(root, sandbox, { sandboxId: sandbox.id }, () =>
         readFile(join(this.resourceDir, "vnc-bridge.py")),
       );

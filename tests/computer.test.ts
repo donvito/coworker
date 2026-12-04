@@ -500,6 +500,40 @@ describe("provider safeguards", () => {
     expect(nearestDaytonaResolution({ width: 1920, height: 1080 })).toEqual({ width: 1920, height: 1080 });
   });
 
+  it("restarts a Daytona desktop whose window manager missed its startup deadline", async () => {
+    const { startDesktop } = await import("@main/computer/daytona-provider");
+    const notReady = Object.assign(
+      new Error("desktop failed: the window manager did not claim the screen within 20s (see wm.err); call POST /computeruse/restart"),
+      { name: "DesktopNotReadyError" },
+    );
+    const calls: string[] = [];
+    const sandbox = (startError: Error | null) =>
+      ({
+        computerUse: {
+          start: async () => {
+            calls.push("start");
+            if (startError) throw startError;
+          },
+          restart: async () => {
+            calls.push("restart");
+          },
+        },
+      }) as never;
+    const resolution = { width: 1280, height: 720 };
+    const progress: string[] = [];
+    await startDesktop(sandbox(notReady), resolution, (message) => progress.push(message));
+    expect(calls).toEqual(["start", "restart"]);
+    expect(progress).toEqual(["Restarting the desktop…"]);
+
+    calls.length = 0;
+    await startDesktop(sandbox(new Error("desktop already running (409 conflict)")), resolution, () => undefined);
+    expect(calls).toEqual(["start"]);
+
+    await expect(startDesktop(sandbox(new Error("quota exceeded")), resolution, () => undefined)).rejects.toThrow(
+      "quota exceeded",
+    );
+  });
+
   it("refuses to send the Cloudflare bridge token over plain HTTP to a remote host", async () => {
     const { CloudflareProvider } = await import("@main/computer/cloudflare-provider");
     const provider = new CloudflareProvider();
