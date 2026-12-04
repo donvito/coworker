@@ -69,7 +69,7 @@ See the [memory guide](memory.md) for examples, limits, and privacy details.
 ## Shared computer
 
 - Optional sandboxed Linux computer shared by all coworkers: desktop, Chromium, terminal, and persistent files
-- Docker on this machine, or E2B, Daytona, or a Cloudflare bridge Worker in your account
+- Docker on this machine, E2B, or Daytona (Cloudflare coming soon)
 - Off by default; the bundled `computer-use` skill is enabled per coworker, and each task needs an approval
 - Computer tab with the live desktop, Take control / Return control, terminal, files, and start/stop/restart
 - Idle stop, and switching provider never deletes an existing computer

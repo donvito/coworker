@@ -206,6 +206,16 @@ describe("shared computer manager", () => {
     expect(manager.state().hasComputer).toBe(true);
   });
 
+  it("keeps coming-soon providers unselectable", async () => {
+    const { manager, values } = createManager();
+    await manager.initialize();
+    await expect(manager.updateSettings({ provider: "cloudflare" })).rejects.toThrow("coming soon");
+    expect(manager.getSettings().provider).toBe("docker");
+
+    values.set("computer", { provider: "cloudflare" });
+    expect(manager.getSettings().provider).toBe("docker");
+  });
+
   it("never destroys a computer when the provider changes", async () => {
     const { manager, providers } = createManager();
     await manager.initialize();

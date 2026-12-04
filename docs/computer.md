@@ -14,14 +14,14 @@ Every coworker in the app uses the same computer: the same desktop, browser tabs
 | Docker | On this machine, in an unprivileged container | Docker Desktop or Docker Engine | Files and installed software |
 | E2B | E2B cloud desktop sandbox | E2B API key | Files, software, and open programs (paused) |
 | Daytona | Daytona cloud sandbox | Daytona API key | Files and software |
-| Cloudflare | Your Cloudflare account, through a bridge Worker | Workers Paid plan, Bridge URL and token | Files (snapshot) |
+| Cloudflare (coming soon) | Your Cloudflare account, through a bridge Worker | Workers Paid plan, Bridge URL and token | Files (snapshot) |
 
-3. Enter the API key or bridge details if the provider needs them, and use the connection test. Keys and tokens are stored encrypted on this device; coworkers never see them.
+3. Enter the API key if the provider needs it, and use the connection test. Keys and tokens are stored encrypted on this device; coworkers never see them.
 4. Enable the bundled `computer-use` skill for each coworker that should use the computer, in that coworker's settings. It is not enabled by default.
 
 The first Docker start builds the desktop image, which takes a few minutes. Later starts take seconds.
 
-For Cloudflare, deploy the bridge Worker once from `resources/computer/cloudflare-bridge` (see its README), then enter the Worker URL and the same token in Settings.
+Cloudflare is shown as **Coming soon** and cannot be selected yet.
 
 ## When a coworker uses it
 

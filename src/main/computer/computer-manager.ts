@@ -2,7 +2,9 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
   computerCredentialKey,
+  computerProviderAvailable,
   computerProviderIds,
+  computerProviderLabels,
   computerProviderNeedsCredential,
   defaultComputerSettings,
   type ComputerDesktopConnection,
@@ -102,7 +104,10 @@ export class ComputerManager {
       ...defaultComputerSettings,
       ...(this.options.store.get("computer") as object | undefined),
     });
-    return parsed.success ? parsed.data : defaultComputerSettings;
+    if (!parsed.success) return defaultComputerSettings;
+    return computerProviderAvailable(parsed.data.provider)
+      ? parsed.data
+      : { ...parsed.data, provider: defaultComputerSettings.provider };
   }
 
   private instanceId(): string {
@@ -186,6 +191,9 @@ export class ComputerManager {
   async updateSettings(patch: Partial<ComputerSettings>): Promise<ComputerState> {
     const previous = this.getSettings();
     const next = computerSettingsSchema.parse({ ...previous, ...patch });
+    if (!computerProviderAvailable(next.provider)) {
+      throw new Error(`${computerProviderLabels[next.provider]} is coming soon`);
+    }
     if (this.transition) await this.transition;
     const busy = this.handle !== null;
     if (busy && next.provider !== previous.provider) {

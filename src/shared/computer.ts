@@ -1,6 +1,13 @@
 export const computerProviderIds = ["docker", "e2b", "daytona", "cloudflare"] as const;
 export type ComputerProviderId = (typeof computerProviderIds)[number];
 
+/** Providers shown in Settings but not selectable yet. */
+export const comingSoonComputerProviders: ReadonlySet<ComputerProviderId> = new Set(["cloudflare"]);
+
+export function computerProviderAvailable(provider: ComputerProviderId): boolean {
+  return !comingSoonComputerProviders.has(provider);
+}
+
 export const computerProviderLabels: Record<ComputerProviderId, string> = {
   docker: "Docker (local)",
   e2b: "E2B",

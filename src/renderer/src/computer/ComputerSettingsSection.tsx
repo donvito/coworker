@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
+  computerProviderAvailable,
   computerProviderIds,
   computerProviderLabels,
   computerProviderNeedsCredential,
@@ -148,27 +149,32 @@ export function ComputerSettingsSection() {
 
       <h3>Provider</h3>
       <div className="provider-grid model-provider-grid">
-        {computerProviderIds.map((id) => (
-          <button
-            aria-pressed={provider === id}
-            className={`provider-card model-provider-card${provider === id ? " selected" : ""}`}
-            disabled={working}
-            key={id}
-            onClick={() => chooseProvider(id)}
-            type="button"
-          >
-            <span>
-              <strong>{computerProviderLabels[id]}</strong>
-              <small>
-                {id === provider
-                  ? "Selected"
-                  : state.otherComputers.includes(id)
-                    ? "Has a saved computer"
-                    : "Available"}
-              </small>
-            </span>
-          </button>
-        ))}
+        {computerProviderIds.map((id) => {
+          const available = computerProviderAvailable(id);
+          return (
+            <button
+              aria-pressed={provider === id}
+              className={`provider-card model-provider-card${provider === id ? " selected" : ""}`}
+              disabled={working || !available}
+              key={id}
+              onClick={() => chooseProvider(id)}
+              type="button"
+            >
+              <span>
+                <strong>{computerProviderLabels[id]}</strong>
+                <small>
+                  {!available
+                    ? "Coming soon"
+                    : id === provider
+                      ? "Selected"
+                      : state.otherComputers.includes(id)
+                        ? "Has a saved computer"
+                        : "Available"}
+                </small>
+              </span>
+            </button>
+          );
+        })}
       </div>
       <p>{providerNotes[provider]}</p>
 
