@@ -11491,3 +11491,178 @@ button.message-image-card:focus-visible {
   color: var(--ink-soft);
   font-size: 12px;
 }
+
+/* Compact roster rows: name and latest activity only. */
+.conversation-roster-item.compact {
+  min-height: 52px;
+  padding: 6px 9px;
+}
+
+.conversation-roster-item.compact .conversation-avatar {
+  width: 36px;
+  height: 36px;
+}
+
+.conversation-roster-item.compact .conversation-roster-copy {
+  gap: 2px;
+}
+
+.conversation-roster-item.compact .conversation-roster-copy small {
+  font-size: 12px;
+}
+
+.conversation-roster-item[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+/* Sidebar sections. */
+.roster-section-group {
+  border-radius: 11px;
+  transition: background 120ms ease, box-shadow 120ms ease;
+}
+
+.roster-section-group.dropping {
+  background: color-mix(in srgb, var(--forest-soft) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-text) 35%, transparent);
+}
+
+.roster-group-header {
+  justify-content: space-between;
+  margin-right: 4px;
+  margin-left: 4px;
+}
+
+.roster-group-toggle {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px 3px 4px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.roster-group-toggle:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink-faint) 12%, transparent);
+}
+
+.roster-group-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roster-group-chevron {
+  flex: 0 0 auto;
+  transform: rotate(90deg);
+  transition: transform 120ms ease;
+}
+
+.roster-group-chevron.collapsed {
+  transform: rotate(0deg);
+}
+
+.roster-group-count {
+  padding: 0 5px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 15px;
+  letter-spacing: 0;
+  background: color-mix(in srgb, var(--ink-faint) 14%, transparent);
+  border-radius: 99px;
+}
+
+.roster-group-more {
+  opacity: 0;
+}
+
+.roster-group-header:hover .roster-group-more,
+.roster-group-more:focus-visible {
+  opacity: 1;
+}
+
+.roster-section-empty {
+  margin: 0 10px 6px;
+  padding: 10px;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: 9px;
+}
+
+.section-name-input {
+  width: 100%;
+  min-height: 38px;
+  margin: 4px 0 14px;
+  padding: 0 11px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.section-name-input:focus {
+  border-color: var(--accent-text);
+  outline: none;
+}
+
+/* Context menu submenus ("Move to"). */
+.context-menu-submenu-anchor {
+  position: relative;
+}
+
+.context-menu-submenu-arrow {
+  margin-left: auto;
+}
+
+.coworker-context-menu .context-menu-has-submenu.open {
+  color: var(--accent-text);
+  background: var(--forest-soft);
+}
+
+.coworker-context-menu.context-submenu {
+  position: absolute;
+  top: -5px;
+  left: calc(100% + 4px);
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.coworker-context-menu.context-submenu.flip {
+  right: calc(100% + 4px);
+  left: auto;
+}
+
+.context-menu-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+
+.coworker-context-menu .context-menu-danger {
+  color: var(--ember-text);
+}
+
+.coworker-context-menu .icon-up {
+  transform: rotate(-90deg);
+}
+
+.coworker-context-menu .icon-down {
+  transform: rotate(90deg);
+}
