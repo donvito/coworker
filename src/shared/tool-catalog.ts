@@ -101,7 +101,7 @@ export const toolCatalog = [
     name: "computer.start_session",
     label: "Start computer use",
     description:
-      "Request task-scoped permission to use the shared computer and start it if needed. State the actual goal. All coworkers share this one Linux desktop, its files, and its browser.",
+      "Request task-scoped permission to use the shared computer and start it if needed. State the actual goal. Required before any work on the shared computer, including making files there. All coworkers share this one Linux desktop, its files, and its browser.",
     risk: "high",
     defaultPolicy: "approval",
     volatile: true,
@@ -233,7 +233,7 @@ export const toolCatalog = [
     name: "documents.export",
     label: "Export office document",
     description:
-      "Create PDF, Word DOCX, Excel XLSX, CSV, or PowerPoint PPTX files directly from polished semantic Markdown, or convert an existing Markdown/text workspace file. Use a Markdown table with a header row for Excel or CSV. For new documents, supply the final content and name so no intermediate Markdown file is created.",
+      "Create PDF, Word DOCX, Excel XLSX, CSV, or PowerPoint PPTX files directly from polished semantic Markdown, or convert an existing Markdown/text workspace file. Use a Markdown table with a header row for Excel or CSV. For new documents, supply the final content and name so no intermediate Markdown file is created. Files are created in this coworker's workspace, never on the shared computer.",
     risk: "medium",
     defaultPolicy: "automatic",
   },
