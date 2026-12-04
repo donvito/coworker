@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type DragEvent, type ReactNode } from "reac
 import { Icon } from "./Icon";
 import { ModalPortal } from "./ModalPortal";
 import { menuPositionFor, type MenuPosition } from "./CoworkerActions";
+import { usePinnedCoworkers } from "../lib/pinned-coworkers";
 import {
   addSection,
   assignToSection,
@@ -188,6 +189,7 @@ export function useSectionActions(): {
   element: ReactNode;
 } {
   const { state, update } = useSidebarSections();
+  const { pinnedIds, togglePin } = usePinnedCoworkers();
   const [menu, setMenu] = useState<{ sectionId: string; position: MenuPosition } | null>(null);
   const [dialog, setDialog] = useState<
     { mode: "create"; assignCoworkerId?: string } | { mode: "rename"; sectionId: string } | null
@@ -292,6 +294,10 @@ export function useSectionActions(): {
               const next = addSection(current, name, id);
               return dialog.assignCoworkerId ? assignToSection(next, dialog.assignCoworkerId, id) : next;
             });
+            // Pinned rows render above groups, so a pinned coworker moving in is unpinned.
+            if (dialog.assignCoworkerId && pinnedIds.includes(dialog.assignCoworkerId)) {
+              togglePin(dialog.assignCoworkerId);
+            }
             setDialog(null);
           }}
           title="New group"
