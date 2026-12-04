@@ -302,7 +302,7 @@ export function useCoworkerActions({
                             assignToSection(state, menu.coworker.id, section.id || null),
                           );
                           // Pinned rows render above sections, so moving one unpins it.
-                          if (pinnedIds.includes(menu.coworker.id)) togglePin(menu.coworker.id);
+                          if (!current && pinnedIds.includes(menu.coworker.id)) togglePin(menu.coworker.id);
                           setMenu(null);
                         }}
                         role="menuitemradio"
