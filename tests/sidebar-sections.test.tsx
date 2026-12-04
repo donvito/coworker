@@ -179,7 +179,7 @@ describe("Move to menu", () => {
 
     fireEvent.click(screen.getByText("open"));
     fireEvent.click(screen.getByRole("menuitem", { name: /Move to/ }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Create section/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Create group/ }));
     expect(onCreateSection).toHaveBeenCalledWith(ava);
   });
 });

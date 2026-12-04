@@ -149,7 +149,7 @@ export function useCoworkerActions({
   coworkers: Coworker[];
   onChanged: () => Promise<void>;
   onOpenSettings?: (coworker: Coworker) => void;
-  /** Offers "Move to → Create section", creating a section with this coworker in it. */
+  /** Offers "Move to → Create group", creating a group with this coworker in it. */
   onCreateSection?: (coworker: Coworker) => void;
 }): {
   pinnedIds: string[];
@@ -288,7 +288,7 @@ export function useCoworkerActions({
                   }
                   ref={submenuRef}
                   role="menu"
-                  aria-label="Move to section"
+                  aria-label="Move to group"
                   style={{ top: submenuTop }}
                 >
                   {[...sections.sections, { id: "", name: "Unassigned" }].map((section) => {
@@ -325,7 +325,7 @@ export function useCoworkerActions({
                         type="button"
                       >
                         <Icon name="plus" />
-                        Create section
+                        Create group
                       </button>
                     </>
                   ) : null}

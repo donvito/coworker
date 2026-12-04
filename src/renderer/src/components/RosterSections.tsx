@@ -62,10 +62,10 @@ export function SectionNameDialog({
           }}
           role="dialog"
         >
-          <span className="eyebrow">Sidebar section</span>
+          <span className="eyebrow">Sidebar group</span>
           <h2 id={titleId}>{title}</h2>
           <input
-            aria-label="Section name"
+            aria-label="Group name"
             autoFocus
             className="section-name-input"
             maxLength={40}
@@ -159,13 +159,13 @@ export function RosterSectionGroup({
         </button>
         {onOpenMenu ? (
           <button
-            aria-label={`${label} section actions`}
+            aria-label={`${label} group actions`}
             className="roster-layout-toggle roster-group-more"
             onClick={(event) => {
               const rect = event.currentTarget.getBoundingClientRect();
               onOpenMenu(menuPositionFor({ clientX: rect.left, clientY: rect.bottom + 4 }));
             }}
-            title="Section actions"
+            title="Group actions"
             type="button"
           >
             <Icon name="more" />
@@ -229,7 +229,7 @@ export function useSectionActions(): {
             type="button"
           >
             <Icon name="settings" />
-            Rename section
+            Rename group
           </button>
           <button
             disabled={index === 0}
@@ -264,7 +264,7 @@ export function useSectionActions(): {
             type="button"
           >
             <Icon name="plus" />
-            New section
+            New group
           </button>
           <div className="context-menu-divider" role="separator" />
           <button
@@ -274,17 +274,17 @@ export function useSectionActions(): {
               setMenu(null);
             }}
             role="menuitem"
-            title="Coworkers in this section move back to Coworkers"
+            title="Coworkers in this group move back to Coworkers"
             type="button"
           >
             <Icon name="trash" />
-            Delete section
+            Delete group
           </button>
         </div>
       ) : null}
       {dialog?.mode === "create" ? (
         <SectionNameDialog
-          confirmLabel="Create section"
+          confirmLabel="Create group"
           onCancel={() => setDialog(null)}
           onSubmit={(name) => {
             const id = newSectionId();
@@ -294,7 +294,7 @@ export function useSectionActions(): {
             });
             setDialog(null);
           }}
-          title="New section"
+          title="New group"
         />
       ) : null}
       {renaming ? (

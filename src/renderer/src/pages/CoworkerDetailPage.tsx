@@ -2923,10 +2923,10 @@ function CoworkerSurface({
               <Icon name={showDetails ? "list" : "grid"} />
             </button>
             <button
-              aria-label="New section"
+              aria-label="New group"
               className="conversation-icon-button"
               onClick={() => sectionActions.openCreateSection()}
-              title="New section"
+              title="New group"
               type="button"
             >
               <Icon name="folder" />
@@ -3079,7 +3079,7 @@ function CoworkerSurface({
                     <RosterSectionGroup
                       collapsed={!searching && sections.collapsed.includes(unassignedSectionKey)}
                       count={grouped.unassigned.length}
-                      emptyHint="Drag coworkers here to take them out of a section"
+                      emptyHint="Drag coworkers here to take them out of a group"
                       label="Coworkers"
                       onDropCoworker={(id) => updateSections((state) => assignToSection(state, id, null))}
                       onToggle={
