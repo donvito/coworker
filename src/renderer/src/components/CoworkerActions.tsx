@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Coworker } from "@shared/contracts";
 import { Icon } from "./Icon";
 import { ModalPortal } from "./ModalPortal";
 import { usePinnedCoworkers } from "../lib/pinned-coworkers";
+import { assignToSection, useSidebarSections } from "../lib/sidebar-sections";
 
 export interface MenuPosition {
   x: number;
@@ -13,7 +14,7 @@ export interface MenuPosition {
 export function menuPositionFor(point: { clientX: number; clientY: number }): MenuPosition {
   return {
     x: Math.min(point.clientX, window.innerWidth - 230),
-    y: Math.min(point.clientY, window.innerHeight - 150),
+    y: Math.max(8, Math.min(point.clientY, window.innerHeight - 300)),
   };
 }
 
@@ -143,22 +144,52 @@ export function useCoworkerActions({
   coworkers,
   onChanged,
   onOpenSettings,
+  onCreateSection,
 }: {
   coworkers: Coworker[];
   onChanged: () => Promise<void>;
   onOpenSettings?: (coworker: Coworker) => void;
+  /** Offers "Move to → Create group", creating a group with this coworker in it. */
+  onCreateSection?: (coworker: Coworker) => void;
 }): {
   pinnedIds: string[];
   openMenu: (coworker: Coworker, position: MenuPosition) => void;
   element: ReactNode;
 } {
   const { pinnedIds, togglePin } = usePinnedCoworkers();
+  const { state: sections, update: updateSections } = useSidebarSections();
   const [menu, setMenu] = useState<{ coworker: Coworker; position: MenuPosition } | null>(null);
+  const [moveOpen, setMoveOpen] = useState(false);
+  // Closing waits a moment so the pointer can cross the gap into the submenu.
+  const moveCloseTimer = useRef<number | undefined>(undefined);
+  const openMove = () => {
+    window.clearTimeout(moveCloseTimer.current);
+    setMoveOpen(true);
+  };
+  const closeMoveSoon = () => {
+    window.clearTimeout(moveCloseTimer.current);
+    moveCloseTimer.current = window.setTimeout(() => setMoveOpen(false), 200);
+  };
+  useEffect(() => () => window.clearTimeout(moveCloseTimer.current), []);
+  // Lift the submenu so every section stays reachable near the window bottom.
+  const submenuRef = useRef<HTMLDivElement>(null);
+  const [submenuTop, setSubmenuTop] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    const node = submenuRef.current;
+    const anchor = node?.parentElement?.getBoundingClientRect();
+    if (!moveOpen || !node || !anchor) {
+      setSubmenuTop(undefined);
+      return;
+    }
+    const height = Math.min(node.scrollHeight, window.innerHeight - 16);
+    setSubmenuTop(Math.min(-5, window.innerHeight - 8 - anchor.top - height));
+  }, [moveOpen, sections.sections.length]);
   const [change, setChange] = useState<{ coworker: Coworker; makePrimary: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setMoveOpen(false);
     if (!menu) return;
     const close = () => setMenu(null);
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -230,6 +261,78 @@ export function useCoworkerActions({
             <Icon name="spark" />
             {fresh(menu.coworker).isPrimary ? "Remove as primary" : "Make primary"}
           </button>
+          {!fresh(menu.coworker).isPrimary ? (
+            <div
+              className="context-menu-submenu-anchor"
+              onMouseEnter={openMove}
+              onMouseLeave={closeMoveSoon}
+            >
+              <button
+                aria-expanded={moveOpen}
+                aria-haspopup="menu"
+                className={moveOpen ? "context-menu-has-submenu open" : "context-menu-has-submenu"}
+                onClick={openMove}
+                role="menuitem"
+                type="button"
+              >
+                <Icon name="folder" />
+                Move to
+                <Icon className="context-menu-submenu-arrow" name="arrow" />
+              </button>
+              {moveOpen ? (
+                <div
+                  className={
+                    menu.position.x + 440 > window.innerWidth
+                      ? "coworker-context-menu context-submenu flip"
+                      : "coworker-context-menu context-submenu"
+                  }
+                  ref={submenuRef}
+                  role="menu"
+                  aria-label="Move to group"
+                  style={{ top: submenuTop }}
+                >
+                  {[...sections.sections, { id: "", name: "Unassigned" }].map((section) => {
+                    const current = (sections.assignments[menu.coworker.id] ?? "") === section.id;
+                    return (
+                      <button
+                        aria-checked={current}
+                        key={section.id || "unassigned"}
+                        onClick={() => {
+                          updateSections((state) =>
+                            assignToSection(state, menu.coworker.id, section.id || null),
+                          );
+                          // Pinned rows render above sections, so moving one unpins it.
+                          if (!current && pinnedIds.includes(menu.coworker.id)) togglePin(menu.coworker.id);
+                          setMenu(null);
+                        }}
+                        role="menuitemradio"
+                        type="button"
+                      >
+                        <Icon name={current ? "check" : "folder"} />
+                        <span className="context-menu-label">{section.name}</span>
+                      </button>
+                    );
+                  })}
+                  {onCreateSection ? (
+                    <>
+                      <div className="context-menu-divider" role="separator" />
+                      <button
+                        onClick={() => {
+                          onCreateSection(fresh(menu.coworker));
+                          setMenu(null);
+                        }}
+                        role="menuitem"
+                        type="button"
+                      >
+                        <Icon name="plus" />
+                        Create group
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
       {change ? (

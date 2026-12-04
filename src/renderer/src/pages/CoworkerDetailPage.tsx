@@ -45,6 +45,15 @@ import {
 import { extractFollowUpReply, stripCoworkerRequestPrefix } from "@shared/peer-follow-up";
 import { splitPinnedCoworkers, usePinnedLayout } from "../lib/pinned-coworkers";
 import {
+  assignToSection,
+  groupBySection,
+  toggleSectionCollapsed,
+  unassignedSectionKey,
+  useRosterDetails,
+  useSidebarSections,
+} from "../lib/sidebar-sections";
+import { RosterSectionGroup, startCoworkerDrag, useSectionActions } from "../components/RosterSections";
+import {
   CoworkerMoreButton,
   menuPositionFor,
   useCoworkerActions,
@@ -386,6 +395,45 @@ export function conversationTitle(
   return conversation.title;
 }
 
+/** Each coworker's newest user or assistant message in its active direct conversations. */
+export function latestMessagesByCoworker(
+  messages: StoredMessage[],
+  conversations: Conversation[],
+): Map<string, StoredMessage> {
+  // Archived and group conversations map to null so they never supply a snippet.
+  const owners = new Map<string, string | null>();
+  for (const conversation of conversations) {
+    const owner = conversation.coworkerId ?? conversation.memberIds[0] ?? null;
+    const active = conversation.kind === "direct" && !conversation.archivedAt;
+    owners.set(conversation.id, active ? owner : null);
+  }
+  const latest = new Map<string, StoredMessage>();
+  for (const message of messages) {
+    if (message.role !== "user" && message.role !== "assistant") continue;
+    const owner = owners.has(message.conversationId)
+      ? owners.get(message.conversationId)
+      : message.conversationId.startsWith("coworker:")
+        ? message.conversationId.slice("coworker:".length)
+        : null;
+    if (!owner || !message.content.trim()) continue;
+    const current = latest.get(owner);
+    if (!current || message.createdAt >= current.createdAt) latest.set(owner, message);
+  }
+  return latest;
+}
+
+/** One plain-text line for a roster row, e.g. "You: can you send the report?". */
+export function messageSnippet(message: StoredMessage): string {
+  const text = message.content
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s*(?:#+|>+|[-*+]|\d+\.)\s+/gm, "")
+    .replace(/\*\*|~~|`/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return message.role === "user" ? `You: ${text}` : text;
+}
+
 export function latestDirectConversation(
   conversations: Conversation[],
   coworkerId: string,
@@ -499,6 +547,7 @@ export function CoworkerDetailPage({
   skills,
   settings,
   modelEndpoints = [],
+  latestMessages = new Map(),
   initialConversationId = null,
   onBack,
   onOpenSettings,
@@ -523,6 +572,8 @@ export function CoworkerDetailPage({
   skills: Skill[];
   settings: AppSettings;
   modelEndpoints?: ModelEndpoint[];
+  /** Each coworker's newest chat message across the whole app, for roster snippets. */
+  latestMessages?: Map<string, StoredMessage>;
   initialConversationId?: string | null;
   onBack: () => void;
   onOpenSettings: () => void;
@@ -753,6 +804,7 @@ export function CoworkerDetailPage({
             approvals={approvals}
             artifacts={artifacts}
             allMessages={messages}
+            latestMessages={latestMessages}
             storedMessages={conversationMessages}
             imageAttachments={imageAttachments}
           messageImages={messageImages}
@@ -1783,30 +1835,53 @@ export function PinnedCoworkerChip({
 export function CoworkerRosterItem({
   coworker,
   latestTask,
+  latestMessage,
   waiting,
   selected,
   modelEndpoints = [],
   showActions = true,
+  showDetails = true,
+  draggable = false,
   onSelect,
   onOpenContextMenu,
 }: {
   coworker: Coworker;
   latestTask?: Task;
+  /** Newest chat message, shown as the row's snippet. */
+  latestMessage?: StoredMessage;
   waiting: number;
   selected: boolean;
   modelEndpoints?: ModelEndpoint[];
   /** Whether this list offers the coworker actions menu (⋯ and right-click). */
   showActions?: boolean;
+  /** Shows the role chip and model badge alongside the name and latest activity. */
+  showDetails?: boolean;
+  /** Lets the row be dragged into a sidebar section. */
+  draggable?: boolean;
   onSelect: () => void;
   onOpenContextMenu: (position: { x: number; y: number }) => void;
 }) {
   const working = coworker.runtimeStatus === "WORKING";
   const needsApproval = coworker.runtimeStatus === "WAITING_FOR_APPROVAL";
+  const lastActivity = [latestMessage?.createdAt, latestTask?.createdAt]
+    .filter((value): value is string => Boolean(value))
+    .sort()
+    .at(-1);
+  const className = [
+    "conversation-roster-item",
+    selected ? "selected" : "",
+    showDetails ? "" : "compact",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <button
       aria-current={selected ? "page" : undefined}
-      className={selected ? "conversation-roster-item selected" : "conversation-roster-item"}
+      className={className}
+      draggable={draggable || undefined}
       onClick={onSelect}
+      onDragStart={draggable ? (event) => startCoworkerDrag(event, coworker.id) : undefined}
+      title={showDetails ? undefined : `${coworker.name} · ${coworker.role} · ${coworker.modelName}`}
       onContextMenu={(event) => {
         event.preventDefault();
         onOpenContextMenu(menuPositionFor(event));
@@ -1827,11 +1902,11 @@ export function CoworkerRosterItem({
             ) : null}
           </span>
           <span className="roster-item-end">
-            <time>{latestTask ? formatRosterTime(latestTask.createdAt) : "New"}</time>
+            <time>{lastActivity ? formatRosterTime(lastActivity) : "New"}</time>
             {showActions ? <CoworkerMoreButton coworker={coworker} onOpen={onOpenContextMenu} /> : null}
           </span>
         </span>
-        {coworker.role ? (
+        {showDetails && coworker.role ? (
           <span className="roster-role-chip" title={coworker.role}>
             {coworker.role}
           </span>
@@ -1850,12 +1925,17 @@ export function CoworkerRosterItem({
             <small className="roster-waiting">Waiting for your approval</small>
           ) : (
             <small>
-              {latestTask?.title || coworker.description || "Ready to help."}
+              {(latestMessage && messageSnippet(latestMessage)) ||
+                latestTask?.title ||
+                coworker.description ||
+                "Ready to help."}
             </small>
           )}
           {waiting > 0 ? <b>{waiting}</b> : null}
         </span>
-        <CoworkerModelBadge compact coworker={coworker} modelEndpoints={modelEndpoints} />
+        {showDetails ? (
+          <CoworkerModelBadge compact coworker={coworker} modelEndpoints={modelEndpoints} />
+        ) : null}
       </span>
     </button>
   );
@@ -1871,6 +1951,7 @@ function CoworkerSurface({
   approvals,
   artifacts,
   allMessages,
+  latestMessages,
   storedMessages,
   imageAttachments,
   messageImages = [],
@@ -1899,6 +1980,7 @@ function CoworkerSurface({
   approvals: Approval[];
   artifacts: Artifact[];
   allMessages: StoredMessage[];
+  latestMessages: Map<string, StoredMessage>;
   storedMessages: StoredMessage[];
   imageAttachments: TaskImageAttachmentSummary[];
   messageImages?: MessageImageSet[];
@@ -1961,10 +2043,14 @@ function CoworkerSurface({
   const [conversationBusy, setConversationBusy] = useState(false);
   const [conversationError, setConversationError] = useState<string | null>(null);
   const [pendingArchive, setPendingArchive] = useState<Conversation | null>(null);
+  const sectionActions = useSectionActions();
+  const { state: sections, update: updateSections } = useSidebarSections();
+  const { showDetails, toggleDetails } = useRosterDetails();
   const coworkerActions = useCoworkerActions({
     coworkers,
     onChanged,
     onOpenSettings: onManageCoworker,
+    onCreateSection: (item) => sectionActions.openCreateSection(item.id),
   });
   const { pinnedIds } = coworkerActions;
   const { layout: pinnedLayout, toggleLayout: togglePinnedLayout } = usePinnedLayout();
@@ -2879,6 +2965,25 @@ function CoworkerSurface({
             <h1>Team</h1>
           </span>
           <span className="conversation-roster-actions">
+            <button
+              aria-label={showDetails ? "Hide role and model" : "Show role and model"}
+              aria-pressed={!showDetails}
+              className="conversation-icon-button"
+              onClick={toggleDetails}
+              title={showDetails ? "Hide role and model" : "Show role and model"}
+              type="button"
+            >
+              <Icon name={showDetails ? "list" : "grid"} />
+            </button>
+            <button
+              aria-label="New group"
+              className="conversation-icon-button"
+              onClick={() => sectionActions.openCreateSection()}
+              title="New group"
+              type="button"
+            >
+              <Icon name="folder" />
+            </button>
             {/* Channel creation is hidden until group channels are ready. */}
             <button
               className="conversation-icon-button"
@@ -2927,7 +3032,7 @@ function CoworkerSurface({
               </button>
             ))}
           {(() => {
-            const renderCoworker = (item: Coworker) => {
+            const renderCoworker = (item: Coworker, draggable = false) => {
               const latestTask = tasks
                 .filter((task) => task.coworkerId === item.id)
                 .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
@@ -2936,11 +3041,14 @@ function CoworkerSurface({
                 <CoworkerRosterItem
                   coworker={item}
                   key={item.id}
+                  draggable={draggable}
                   latestTask={latestTask}
+                  latestMessage={latestMessages.get(item.id)}
                   modelEndpoints={modelEndpoints}
                   onOpenContextMenu={(position) => coworkerActions.openMenu(item, position)}
                   onSelect={() => onSelectCoworker(item)}
                   selected={item.id === coworker.id}
+                  showDetails={showDetails}
                   waiting={waiting}
                 />
               );
@@ -2952,6 +3060,8 @@ function CoworkerSurface({
               pending.filter((approval) => approval.coworkerId === id).length;
             const openMenu = (item: Coworker) => (position: { x: number; y: number }) =>
               coworkerActions.openMenu(item, position);
+            const grouped = groupBySection(others, sections);
+            const searching = search.trim().length > 0;
             return (
               <>
                 {primary ? (
@@ -2994,14 +3104,55 @@ function CoworkerSurface({
                         ))}
                       </div>
                     ) : (
-                      manualPins.map(renderCoworker)
+                      manualPins.map((item) => renderCoworker(item))
                     )}
                   </>
                 ) : null}
-                {(primary || manualPins.length > 0) && others.length > 0 ? (
-                  <div className="roster-section-label">Coworkers</div>
-                ) : null}
-                {others.map(renderCoworker)}
+                {grouped.sections.map(({ section, coworkers: members }) =>
+                  searching && members.length === 0 ? null : (
+                    <RosterSectionGroup
+                      collapsed={!searching && sections.collapsed.includes(section.id)}
+                      count={members.length}
+                      emptyHint="Drag coworkers here"
+                      key={section.id}
+                      label={section.name}
+                      onDropCoworker={(id) => updateSections((state) => assignToSection(state, id, section.id))}
+                      onOpenMenu={(position) => sectionActions.openSectionMenu(section.id, position)}
+                      onToggle={
+                        searching
+                          ? undefined
+                          : () => updateSections((state) => toggleSectionCollapsed(state, section.id))
+                      }
+                    >
+                      {members.map((item) => renderCoworker(item, true))}
+                    </RosterSectionGroup>
+                  ),
+                )}
+                {sections.sections.length > 0 ? (
+                  grouped.unassigned.length > 0 || !searching ? (
+                    <RosterSectionGroup
+                      collapsed={!searching && sections.collapsed.includes(unassignedSectionKey)}
+                      count={grouped.unassigned.length}
+                      emptyHint="Drag coworkers here to take them out of a group"
+                      label="Coworkers"
+                      onDropCoworker={(id) => updateSections((state) => assignToSection(state, id, null))}
+                      onToggle={
+                        searching
+                          ? undefined
+                          : () => updateSections((state) => toggleSectionCollapsed(state, unassignedSectionKey))
+                      }
+                    >
+                      {grouped.unassigned.map((item) => renderCoworker(item, true))}
+                    </RosterSectionGroup>
+                  ) : null
+                ) : (
+                  <>
+                    {(primary || manualPins.length > 0) && others.length > 0 ? (
+                      <div className="roster-section-label">Coworkers</div>
+                    ) : null}
+                    {others.map((item) => renderCoworker(item, true))}
+                  </>
+                )}
               </>
             );
           })()}
@@ -3010,6 +3161,7 @@ function CoworkerSurface({
           ) : null}
         </nav>
         {coworkerActions.element}
+        {sectionActions.element}
         <div className="conversation-roster-footer">
           <AppUpdateSidebarButton />
           <AppearancePicker />
@@ -3023,16 +3175,19 @@ function CoworkerSurface({
       <section
         className="conversation-main"
         onDragEnter={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
           event.preventDefault();
           imageDragDepth.current += 1;
           if (supportsImageInput !== false && !agent.isRunning) setDraggingImages(true);
         }}
         onDragLeave={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
           event.preventDefault();
           imageDragDepth.current = Math.max(0, imageDragDepth.current - 1);
           if (imageDragDepth.current === 0) setDraggingImages(false);
         }}
         onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
           event.preventDefault();
           imageDragDepth.current = 0;
           event.dataTransfer.dropEffect = "copy";

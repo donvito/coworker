@@ -1621,13 +1621,15 @@ export class CoworkerDatabase {
       .map((row) => this.withMessageMentions(messageFromRow(row)));
   }
 
+  /** The newest `limit` messages, oldest first. */
   listAllMessages(limit = 2_000): Message[] {
     return this.database
       .select()
       .from(messages)
-      .orderBy(asc(messages.createdAt))
+      .orderBy(desc(messages.createdAt))
       .limit(limit)
       .all()
+      .reverse()
       .map((row) => this.withMessageMentions(messageFromRow(row)));
   }
 
