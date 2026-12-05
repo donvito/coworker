@@ -97,16 +97,21 @@ export async function savedToolCallIds(
     if (ids) ids.add(call.id);
     else savedByTask.set(call.taskId, new Set([call.id]));
   }
-  const remaining = new Set(liveToolCallIds);
+  // Providers may reuse a call id across turns, so each live occurrence matches one saved call.
+  const remaining = new Map<string, number>();
+  for (const id of liveToolCallIds) remaining.set(id, (remaining.get(id) ?? 0) + 1);
   const found = new Set<string>();
   for (const [taskId, saved] of [...savedByTask].reverse()) {
     if (remaining.size === 0) break;
-    const candidates = [...remaining];
+    const candidates = [...remaining.keys()];
     const hashes = await Promise.all(candidates.map((id) => sha256Hex(`${taskId}\0${id}`)));
     hashes.forEach((hash, index) => {
       if (!saved.has(hash)) return;
       found.add(hash);
-      remaining.delete(candidates[index]!);
+      const id = candidates[index]!;
+      const left = remaining.get(id)! - 1;
+      if (left > 0) remaining.set(id, left);
+      else remaining.delete(id);
     });
   }
   return found;

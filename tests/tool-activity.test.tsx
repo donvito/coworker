@@ -190,6 +190,16 @@ describe("mergeHistoryIntoLive", () => {
         ["call-9", "call-1"],
       ),
     ).toEqual(new Set([expected, other]));
+    const reused = createHash("sha256").update("task-0\0call-9").digest("hex");
+    expect(
+      await savedToolCallIds(
+        [
+          { id: reused, taskId: "task-0" },
+          { id: expected, taskId: "task-1" },
+        ],
+        ["call-9", "call-9"],
+      ),
+    ).toEqual(new Set([expected, reused]));
   });
 
   it("leaves out calls already shown live", async () => {
