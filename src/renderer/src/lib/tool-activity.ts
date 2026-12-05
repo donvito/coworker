@@ -1,6 +1,7 @@
 import type { IconName } from "../components/Icon";
 
-export type ToolStepState = "running" | "done" | "failed";
+/** `approval`: the action paused for the user, so it has not happened yet. */
+export type ToolStepState = "running" | "approval" | "done" | "failed";
 
 export interface ToolStep {
   id: string;
@@ -107,7 +108,14 @@ export function stepDetail(step: Pick<ToolStep, "name" | "arguments">): string |
 
 export function stepLabel(step: Pick<ToolStep, "name" | "state">): string {
   const copy = copyFor(step.name);
-  return step.state === "running" ? `${copy.doing}…` : copy.done;
+  if (step.state === "running") return `${copy.doing}…`;
+  if (step.state === "approval") return `Waiting for your approval: ${lowerFirst(copy.doing)}`;
+  if (step.state === "failed") return `Couldn't finish: ${lowerFirst(copy.doing)}`;
+  return copy.done;
+}
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 export function stepIcon(name: string): IconName {
@@ -128,6 +136,7 @@ export interface ActivitySummary {
 export function summarizeSteps(steps: readonly ToolStep[]): ActivitySummary {
   const counts = new Map<string, number>();
   for (const step of steps) {
+    if (step.state !== "done") continue;
     const key = canonicalToolName(step.name);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
@@ -137,7 +146,7 @@ export function summarizeSteps(steps: readonly ToolStep[]): ActivitySummary {
       return count === 1 ? copy.done : copy.many.replace("{n}", String(count));
     })
     .join(" · ");
-  const current = [...steps].reverse().find((step) => step.state === "running");
+  const current = [...steps].reverse().find((step) => step.state === "running" || step.state === "approval");
   const failed = steps.filter((step) => step.state === "failed").length;
   const total = steps.length;
   const headline = current
@@ -145,7 +154,7 @@ export function summarizeSteps(steps: readonly ToolStep[]): ActivitySummary {
     : total === 1 && steps[0]
       ? stepLabel(steps[0])
       : `Finished ${total} steps`;
-  return { headline, breakdown, running: Boolean(current), failed, total };
+  return { headline, breakdown, running: current?.state === "running", failed, total };
 }
 
 export interface ActivityRuns<Call> {

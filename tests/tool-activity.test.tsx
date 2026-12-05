@@ -6,9 +6,11 @@ import {
   canonicalToolName,
   collectActivityRuns,
   stepDetail,
+  stepLabel,
   summarizeSteps,
   type ToolStep,
 } from "@renderer/lib/tool-activity";
+import { approvalPauseText, isApprovalPauseResult } from "@shared/tool-result-status";
 
 afterEach(cleanup);
 
@@ -26,7 +28,7 @@ describe("tool activity copy", () => {
     expect(stepDetail(steps[1]!)).toBe("plan.md");
     expect(summarizeSteps(steps)).toEqual({
       headline: "Searching the web…",
-      breakdown: "Got instructions · Read 2 files · Searched the web",
+      breakdown: "Got instructions · Read 2 files",
       running: true,
       failed: 0,
       total: 4,
@@ -37,6 +39,20 @@ describe("tool activity copy", () => {
     expect(summarizeSteps([{ id: "x", name: "acme.sync_all", state: "done" }]).headline).toBe(
       "Finished a step (acme sync all)",
     );
+  });
+
+  it("never describes failed, running, or paused actions as done", () => {
+    const summary = summarizeSteps([
+      { id: "1", name: "files.read", state: "done" },
+      { id: "2", name: "files.write", state: "failed", error: "Disk full" },
+      { id: "3", name: "email.send", state: "approval" },
+    ]);
+    expect(summary.breakdown).toBe("Read a file");
+    expect(summary.headline).toBe("Waiting for your approval: sending an email");
+    expect(summary.running).toBe(false);
+    expect(stepLabel({ name: "files.write", state: "failed" })).toBe("Couldn't finish: writing a file");
+    expect(isApprovalPauseResult(approvalPauseText("email.send"))).toBe(true);
+    expect(isApprovalPauseResult("Email sent")).toBe(false);
   });
 
   it("folds tool-only messages into the stretch of work they belong to", () => {

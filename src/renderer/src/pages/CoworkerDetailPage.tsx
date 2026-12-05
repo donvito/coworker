@@ -95,6 +95,7 @@ import { formatClockDateTime, formatClockTime } from "@shared/time";
 import { approvalPreviewRows, formatActionType } from "../lib/approval-preview";
 import {
   findRecoveredToolCallIds,
+  isApprovalPauseResult,
   parseToolResultStatus,
 } from "@shared/tool-result-status";
 import {
@@ -2168,14 +2169,23 @@ function CoworkerSurface({
         name: toolCall.function.name,
         arguments: toolCall.function.arguments,
         // A call with no result after the run ended was interrupted; don't spin forever.
-        state: failed ? "failed" : toolMessage || !agent.isRunning ? "done" : "running",
+        state: failed
+          ? "failed"
+          : toolMessage && isApprovalPauseResult(toolMessage.content)
+            ? "approval"
+            : toolMessage || !agent.isRunning
+              ? "done"
+              : "running",
         error: failed ? (resultStatus?.error ?? undefined) : undefined,
       });
       const name = canonicalToolName(toolCall.function.name);
       const keepVisible =
         outcomeToolNames.has(name) ||
         (name === "files.write" && artifactTargetsFromResult(toolMessage?.content).length > 0);
-      if (keepVisible && !failed) outcomes.push(toolCall);
+      // A retried failure stays in the log only; its successful retry shows the card.
+      if (keepVisible && !resultStatus?.isError && !isApprovalPauseResult(toolMessage?.content)) {
+        outcomes.push(toolCall);
+      }
     }
     return (
       <ToolActivity steps={steps}>

@@ -11871,3 +11871,8 @@ button.message-image-card:focus-visible {
 .tool-activity-step .tool-activity-error {
   white-space: normal;
 }
+
+.tool-activity-approval .tool-activity-status,
+.tool-activity-step-approval {
+  color: var(--ember);
+}
