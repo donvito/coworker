@@ -25,7 +25,7 @@ Cloudflare is shown as **Coming soon** and cannot be selected yet.
 
 ## When a coworker uses it
 
-The coworker decides, guided by the `computer-use` skill. It uses the computer when a task needs to run commands or code, install software, or operate a desktop app, or when you ask it to use "your computer", "your own computer", the shared computer, or the sandbox. "Your computer" always means this shared computer, never your machine. It does not use it for ordinary web research, for reading or writing its own workspace files, for questions that need nothing run, or when you want a website operated in your own visible browser. When it cannot tell which place you mean, it asks.
+The coworker decides, guided by the `computer-use` skill. It uses the computer when a task needs to run commands or code, install software, or operate a desktop app, or when you ask it to use "your computer", "your own computer", the shared computer, or the sandbox. "Your computer" always means this shared computer, never your machine. It does not use it for ordinary web research, for reading or writing its own workspace files, for questions that need nothing run, or when you want a website operated in your own visible browser. "Locally" means its local workspace. When it cannot tell which place you mean, for example "on my computer", it asks.
 
 To make it explicit, switch the work mode under the chat box (the cloud button beside the folder button) from **Local workspace** to **Shared computer**. While it is on, the coworker does hands-on work on the computer for every new message until you switch back; naming the other place in a message still wins. Switching it on also enables the `computer-use` skill for that coworker.
 
