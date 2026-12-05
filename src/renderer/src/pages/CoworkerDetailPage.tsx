@@ -2257,13 +2257,16 @@ function CoworkerSurface({
           candidate.role === "tool" && candidate.toolCallId === toolCall.id,
       );
       const resultStatus = toolMessage ? parseToolResultStatus(toolMessage.content) : null;
-      const failed = Boolean(resultStatus?.isError) && !recoveredToolCallIds.has(toolCall.id);
+      const errored = Boolean(resultStatus?.isError);
+      const failed = errored && !recoveredToolCallIds.has(toolCall.id);
       const name = canonicalToolName(toolCall.function.name);
       const paused = Boolean(toolMessage && isApprovalPauseResult(toolMessage.content));
       const approvalGated = paused || approvals.some((approval) => approval.toolCallId === toolCall.id);
       const state: ToolStep["state"] = failed
         ? "failed"
-        : paused
+        : errored
+          ? "retried"
+          : paused
           ? approvalStepState(toolCall.id, name, taskId, startedAt)
           : // A call with no result after the run ended was interrupted; don't spin forever.
             toolMessage || !agent.isRunning
@@ -2274,7 +2277,7 @@ function CoworkerSurface({
         name: toolCall.function.name,
         arguments: toolCall.function.arguments,
         state,
-        error: failed ? (resultStatus?.error ?? undefined) : undefined,
+        error: errored ? (resultStatus?.error ?? undefined) : undefined,
       });
       const keepVisible =
         outcomeToolNames.has(name) ||

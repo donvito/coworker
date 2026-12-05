@@ -33,11 +33,11 @@ export function ToolActivity({ steps, children }: { steps: readonly ToolStep[]; 
             const detail = stepDetail(step);
             return (
               <li className={`tool-activity-step tool-activity-step-${step.state}`} key={step.id} title={step.name}>
-                <Icon name={step.state === "failed" ? "alert" : step.state === "approval" || step.state === "skipped" ? "shield" : stepIcon(step.name)} />
+                <Icon name={step.state === "failed" || step.state === "retried" ? "alert" : step.state === "approval" || step.state === "skipped" ? "shield" : stepIcon(step.name)} />
                 <span>
                   <span>{stepLabel(step)}</span>
                   {detail ? <small>{detail}</small> : null}
-                  {step.state === "failed" && step.error ? (
+                  {(step.state === "failed" || step.state === "retried") && step.error ? (
                     <small className="tool-activity-error">{step.error}</small>
                   ) : null}
                 </span>

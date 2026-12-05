@@ -1,7 +1,7 @@
 import type { IconName } from "../components/Icon";
 
-/** `approval`: paused for the user, not done yet. `skipped`: the user declined or the approval expired. */
-export type ToolStepState = "running" | "approval" | "skipped" | "done" | "failed";
+/** `approval`: paused for the user, not done yet. `skipped`: the user declined or the approval expired. `retried`: failed, then a later attempt succeeded. */
+export type ToolStepState = "running" | "approval" | "skipped" | "done" | "failed" | "retried";
 
 export interface ToolStep {
   id: string;
@@ -112,6 +112,7 @@ export function stepLabel(step: Pick<ToolStep, "name" | "state">): string {
   if (step.state === "approval") return `Waiting for your approval: ${lowerFirst(copy.doing)}`;
   if (step.state === "skipped") return `Skipped: ${lowerFirst(copy.doing)}`;
   if (step.state === "failed") return `Couldn't finish: ${lowerFirst(copy.doing)}`;
+  if (step.state === "retried") return `Tried again after a problem: ${lowerFirst(copy.doing)}`;
   return copy.done;
 }
 

@@ -52,6 +52,13 @@ describe("tool activity copy", () => {
     expect(summary.running).toBe(false);
     expect(stepLabel({ name: "files.write", state: "failed" })).toBe("Couldn't finish: writing a file");
     expect(stepLabel({ name: "email.send", state: "skipped" })).toBe("Skipped: sending an email");
+    expect(stepLabel({ name: "files.read", state: "retried" })).toBe("Tried again after a problem: reading a file");
+    const retried = summarizeSteps([
+      { id: "a", name: "files.read", state: "retried", error: "Not found" },
+      { id: "b", name: "files.read", state: "done" },
+    ]);
+    expect(retried.failed).toBe(0);
+    expect(retried.breakdown).toBe("Read a file");
     expect(isApprovalPauseResult(approvalPauseText("email.send"))).toBe(true);
     expect(isApprovalPauseResult("Email sent")).toBe(false);
   });

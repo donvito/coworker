@@ -11956,6 +11956,7 @@ button.message-image-card:focus-visible {
   color: var(--ember);
 }
 
-.tool-activity-step-skipped {
+.tool-activity-step-skipped,
+.tool-activity-step-retried {
   color: var(--ink-soft);
 }
