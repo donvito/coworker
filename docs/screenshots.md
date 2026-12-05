@@ -18,6 +18,10 @@ Captured from Coworker **v0.7.2** in a fresh profile with fictional sample conve
 
 ![File explorer with an expanded folder tree and two files selected for ZIP download](images/file-explorer.png)
 
+**Shared computer** — after you approve the task, a coworker starts the shared sandboxed computer and works on it. The **Computer** tab in the right panel shows the live desktop, here a sales dashboard Ava opened in the browser. See the [shared computer guide](computer.md).
+
+![Ava showing a sales dashboard on the shared computer, with the live desktop in the Computer tab](images/computer.png)
+
 **Approvals** — review the proposed action and its contents before approving, editing, or rejecting it. Decisions are saved before work resumes.
 
 ![Approvals showing a sample client follow-up email awaiting review](images/approvals.png)
