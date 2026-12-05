@@ -715,7 +715,7 @@ function CrewCard({ coworkers, onOpen }: { coworkers: Coworker[]; onOpen: () => 
         {more > 0 ? <span className="team-stack-more">+{more}</span> : null}
       </span>
       <button className="team-crew-button" onClick={onOpen} type="button">
-        Chat with team
+        Chat with Bots
         <Icon name="arrow" />
       </button>
     </section>

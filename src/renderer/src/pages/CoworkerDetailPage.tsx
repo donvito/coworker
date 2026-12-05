@@ -2962,7 +2962,7 @@ function CoworkerSurface({
             >
               <Icon name="back" />
             </button>
-            <h1>Team</h1>
+            <h1>Bots</h1>
           </span>
           <span className="conversation-roster-actions">
             <button

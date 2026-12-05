@@ -85,7 +85,7 @@ export function CoworkersPage({
     <div className="page coworkers-page">
       <PageHeader
         eyebrow="Team"
-        title="Coworkers"
+        title="Bots"
         description="Each coworker has an independent runtime, workspace, and one focused task queue."
         action={
           <div className="coworker-header-actions">

@@ -8,7 +8,7 @@ import { AppUpdateSidebarButton } from "./AppUpdateSidebarButton";
 
 const navigation: Array<{ id: PageId; label: string; icon: IconName }> = [
   { id: "home", label: "Home", icon: "home" },
-  { id: "coworkers", label: "Coworkers", icon: "people" },
+  { id: "coworkers", label: "Bots", icon: "people" },
   { id: "files", label: "Files", icon: "file" },
   { id: "approvals", label: "Approvals", icon: "check" },
   { id: "schedules", label: "Schedules", icon: "clock" },
