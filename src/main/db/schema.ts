@@ -75,6 +75,8 @@ export const coworkers = sqliteTable(
     tagsJson: text("tags_json").notNull().default("[]"),
     // Uploaded photo as a small (256px) image data URL; null uses the bundled avatar.
     avatarImage: text("avatar_image"),
+    // Where the coworker does hands-on work by default: its local workspace or the shared computer.
+    workMode: text("work_mode", { enum: ["local", "computer"] }).notNull().default("local"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },

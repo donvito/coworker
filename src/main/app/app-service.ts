@@ -527,8 +527,11 @@ export class DesktopAppService {
         this.emit({ type: "entity.changed", entity: "coworkers", id: primaryBefore });
       }
     }
-    // Appearance-only edits should not interrupt an active task or browser session.
-    const needsRuntimeRestart = Object.keys(input).some((key) => key !== "avatarImage" && key !== "avatarIndex");
+    // Appearance and work-mode edits should not interrupt an active task or browser
+    // session; the work mode reaches the model with each run's request context.
+    const needsRuntimeRestart = Object.keys(input).some(
+      (key) => key !== "avatarImage" && key !== "avatarIndex" && key !== "workMode",
+    );
     if (needsRuntimeRestart) {
       if (this.runtime) await this.runtime.stop(id);
       this.browser.releaseCoworker(id);

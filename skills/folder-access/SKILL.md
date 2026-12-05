@@ -1,6 +1,6 @@
 ---
 name: folder-access
-description: Find, read, or save work files in folders the user explicitly granted, or help the user remove files through the Files explorer. Use for files outside the coworker workspace, a requested shared output folder, or file deletion. Do not use for message attachments or workspace-only operations other than file deletion.
+description: Find, read, or save work files in folders the user explicitly granted, or help the user remove files through the Files explorer. Use for files outside the coworker workspace, a requested shared output folder, or file deletion. Do not use for message attachments, workspace-only operations other than file deletion, or work the user wants done on "your computer", the shared computer, or the sandbox (request context workMode "shared-computer"), which uses computer-use instead.
 ---
 # Granted folders
 

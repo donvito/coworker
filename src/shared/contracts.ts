@@ -139,6 +139,9 @@ export interface SharedFolder {
   alias: string;
 }
 
+/** Where a coworker does hands-on work by default. */
+export type CoworkerWorkMode = "local" | "computer";
+
 export interface Coworker {
   id: string;
   name: string;
@@ -162,6 +165,8 @@ export interface Coworker {
   enabledSkillIds: string[];
   policies: Record<string, ToolPolicy>;
   sharedFolders: SharedFolder[];
+  /** "computer" points hands-on work at the shared computer; unset means local. */
+  workMode?: CoworkerWorkMode;
   createdAt: string;
   updatedAt: string;
 }
@@ -201,6 +206,7 @@ export interface UpdateCoworkerInput {
   policies?: Record<string, ToolPolicy>;
   sharedFolderPaths?: string[];
   sharedFolderGrants?: Array<{ path: string; access: "read" | "read-write"; defaultOutput?: boolean }>;
+  workMode?: CoworkerWorkMode;
 }
 
 export interface Task {

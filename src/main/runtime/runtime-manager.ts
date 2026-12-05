@@ -428,6 +428,7 @@ export class CoworkerRuntimeManager {
         input: task.input,
         requestContext: {
           ...requestContextForTask(task),
+          ...(coworker.workMode === "computer" ? { workMode: "shared-computer" as const } : {}),
           ...(coworker.isPrimary
             ? {
                 isPrimaryCoworker: true,

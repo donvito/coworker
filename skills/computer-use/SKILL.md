@@ -1,11 +1,20 @@
 ---
 name: computer-use
-description: Use the app's shared Linux computer - a sandboxed desktop with a browser, terminal, shell, and persistent files - to run commands or code, install software, or operate graphical applications. Use when the user asks the coworker to do something on "the computer" or sandbox, including creating a file or document there, or when a task needs to execute code or operate a desktop app. Do not use for ordinary web research, for reading or writing workspace files, for questions that need no execution, or when the user wants a website operated in their own visible browser.
+description: Use the app's shared Linux computer (Docker, E2B, or Daytona sandbox) - a desktop with a browser, terminal, shell, and persistent files - to run commands or code, install software, or operate graphical applications. Use whenever the request context has workMode "shared-computer", or the user tells the coworker to use "your computer", "your own computer", "the shared computer", "the cloud computer", or the sandbox, including creating a file or document there, or when a task needs to execute code or operate a desktop app. "Your computer" always means this shared computer, never the user's own machine. Do not use for ordinary web research, for reading or writing workspace or granted-folder files when no computer was asked for, for questions that need no execution, or when the user wants a website operated in their own visible browser.
 ---
 
 # Computer use
 
-One sandboxed Linux computer is shared by every coworker in this app. It is not the user's own machine. The user can watch it live in the Computer tab and can take control at any time.
+One sandboxed Linux computer is shared by every coworker in this app. Depending on Settings → Computer it runs in Docker, E2B, or Daytona. It is not the user's own machine. The user can watch it live in the Computer tab and can take control at any time.
+
+## Where to work
+
+The coworker has two places to work: its local workspace (plus folders the user granted) and this shared computer. Pick one before starting:
+
+- **Shared computer** when the request context has `workMode: "shared-computer"` (the user turned on Shared computer in the chat box), or the user says "use your computer", "on your own computer", "on the shared computer", "in the cloud computer", "in the sandbox", or similar. "Your computer" is the coworker's computer, which is this one. Do all of the task's commands, installs, browsing, and file creation here, and download results the user should keep.
+- **Local workspace** when `workMode` is absent and the user did not mention a computer, or the user explicitly says to use the workspace, a granted folder, or their own files.
+- The user's words in the current message win over `workMode` when they name the other place.
+- **Ask first** when you cannot tell, for example "my computer", "this machine", or "locally" while the shared computer is on, or a request to run something with no mode set and no place named. Ask one short question such as "Should I do this on my shared computer (sandbox) or in my local workspace?" and wait for the answer. Do not guess, and do not do the work in both places.
 
 ## Start
 

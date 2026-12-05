@@ -9,6 +9,8 @@ export interface RequestContext {
   isPrimaryCoworker?: boolean;
   /** Present for the primary coworker only: who else is on the team. */
   teamRoster?: Array<{ id: string; name: string; role: string; tags: string[]; description: string | null }>;
+  /** Present when the user switched this coworker to work on the app's shared computer. */
+  workMode?: "shared-computer";
 }
 
 /** Decode persisted transport identity, never message text or paired accounts.

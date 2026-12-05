@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { Coworker, Skill, UpdateCoworkerInput } from "@shared/contracts";
+import type { Coworker, CoworkerWorkMode, Skill, UpdateCoworkerInput } from "@shared/contracts";
+import { computerProviderLabels, type ComputerState } from "@shared/computer";
 import { Icon } from "./Icon";
+
+const computerUseSkillName = "computer-use";
 
 function folderDisplayName(path: string): string {
   const segments = path.replace(/[\\/]+$/, "").split(/[\\/]/);
@@ -8,9 +11,9 @@ function folderDisplayName(path: string): string {
 }
 
 /**
- * Folder access and skill toggles sit under the composer, where the work is
- * described, so granting a folder or enabling a skill does not mean leaving
- * the conversation for the settings modal.
+ * Folder access, work mode, and skill toggles sit under the composer, where the
+ * work is described, so granting a folder, pointing work at the shared computer,
+ * or enabling a skill does not mean leaving the conversation for the settings modal.
  */
 export function ComposerTools({
   coworker,
@@ -23,7 +26,8 @@ export function ComposerTools({
   onChanged: () => Promise<void>;
   skills: Skill[];
 }) {
-  const [open, setOpen] = useState<"folders" | "skills" | null>(null);
+  const [open, setOpen] = useState<"folders" | "computer" | "skills" | null>(null);
+  const [computer, setComputer] = useState<ComputerState | null>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingPaths, setPendingPaths] = useState<string[]>([]);
@@ -40,6 +44,21 @@ export function ComposerTools({
   const enabledSkills = skills.filter((skill) =>
     coworker.enabledSkillIds.includes(skill.id),
   );
+
+  useEffect(() => {
+    let active = true;
+    window.coworker.computer?.getState().then(
+      (state) => { if (active) setComputer(state); },
+      () => undefined,
+    );
+    const unsubscribe = window.coworker.events?.subscribe((event) => {
+      if (event.type === "computer.changed") setComputer(event.state);
+    });
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -96,6 +115,26 @@ export function ComposerTools({
     ] })) setPendingPaths([]);
   }
 
+  const workMode: CoworkerWorkMode = coworker.workMode ?? "local";
+  const computerSkill = skills.find((skill) => skill.name === computerUseSkillName);
+  const computerSkillEnabled = computerSkill
+    ? coworker.enabledSkillIds.includes(computerSkill.id)
+    : false;
+  const computerOff = computer?.status === "disabled";
+  const providerLabel = computer ? computerProviderLabels[computer.provider] : null;
+
+  async function chooseWorkMode(mode: CoworkerWorkMode) {
+    if (mode === workMode) return;
+    // Computer tools only exist for coworkers with the computer-use skill.
+    const enableSkill = mode === "computer" && computerSkill && !computerSkillEnabled;
+    await save({
+      workMode: mode,
+      ...(enableSkill
+        ? { enabledSkillIds: [...coworker.enabledSkillIds, computerSkill.id] }
+        : {}),
+    });
+  }
+
   async function toggleSkill(skill: Skill, enabled: boolean) {
     await save({
       enabledSkillIds: enabled
@@ -110,6 +149,7 @@ export function ComposerTools({
       : folderPaths.length === 1
         ? folderDisplayName(folderPaths[0] ?? "")
         : `${folderPaths.length} folders`;
+  const computerLabel = workMode === "computer" ? "Shared computer" : "Local workspace";
   const skillLabel =
     enabledSkills.length === 0
       ? "Skills"
@@ -213,6 +253,63 @@ export function ComposerTools({
               <Icon name="plus" />
               Add folder…
             </button>}
+            {error ? <p className="composer-tool-error">{error}</p> : null}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="composer-tool">
+        <button
+          aria-expanded={open === "computer"}
+          aria-haspopup="dialog"
+          aria-label={`Work mode: ${computerLabel}`}
+          className={`composer-tool-trigger${open === "computer" ? " active" : ""}${workMode === "computer" ? " on" : ""}`}
+          disabled={disabled}
+          onClick={() => setOpen((current) => (current === "computer" ? null : "computer"))}
+          title={workMode === "computer" ? `${coworker.name} works on the shared computer` : `${coworker.name} works in its local workspace`}
+          type="button"
+        >
+          <Icon name="cloud" />
+          <span>{computerLabel}</span>
+        </button>
+        {open === "computer" ? (
+          <div className="composer-tool-popover composer-work-mode-popover" role="dialog" aria-label="Work mode">
+            <header>
+              <strong>Where {coworker.name} works</strong>
+              <small>Applies to new messages until you switch back.</small>
+            </header>
+            <div className="composer-work-mode-options" role="radiogroup" aria-label="Work mode">
+              {(["local", "computer"] as const).map((mode) => (
+                <label key={mode} className={workMode === mode ? "selected" : ""}>
+                  <input
+                    type="radio"
+                    name={`work-mode-${coworker.id}`}
+                    checked={workMode === mode}
+                    disabled={working}
+                    onChange={() => void chooseWorkMode(mode)}
+                  />
+                  <Icon name={mode === "computer" ? "cloud" : "folder"} />
+                  <span>
+                    <strong>{mode === "computer" ? "Shared computer" : "Local workspace"}</strong>
+                    <small>
+                      {mode === "computer"
+                        ? `${providerLabel ? `${providerLabel} sandbox` : "Sandboxed Linux computer"} with a browser, terminal, and files. Same as saying “use your computer”.`
+                        : `Files in ${coworker.name}’s workspace and the folders you granted.`}
+                    </small>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {workMode === "computer" && computerOff ? (
+              <p className="composer-tool-note" role="status">
+                The shared computer is turned off. Turn it on in Settings → Computer.
+              </p>
+            ) : null}
+            {workMode === "computer" && !computerSkill ? (
+              <p className="composer-tool-note" role="status">
+                Install the computer-use skill in Settings → Skills so {coworker.name} can use the computer.
+              </p>
+            ) : null}
             {error ? <p className="composer-tool-error">{error}</p> : null}
           </div>
         ) : null}

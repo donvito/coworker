@@ -84,6 +84,7 @@ export const updateCoworkerSchema = createCoworkerSchema
     status: z.enum(["active", "paused"]).optional(),
     avatarImage: avatarImageSchema.nullable().optional(),
     isPrimary: z.boolean().optional(),
+    workMode: z.enum(["local", "computer"]).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, "At least one field is required");
 

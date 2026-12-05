@@ -11696,3 +11696,84 @@ button.message-image-card:focus-visible {
 .roster-group-toggle:disabled {
   cursor: default;
 }
+
+/* Work mode: local workspace or the app's shared computer. */
+.composer-tool-trigger.on {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-text) 9%, transparent);
+}
+
+.composer-tool-trigger.on:hover:not(:disabled),
+.composer-tool-trigger.on.active {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-text) 14%, transparent);
+}
+
+.composer-work-mode-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.composer-work-mode-options > label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.composer-work-mode-options > label:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.composer-work-mode-options > label.selected {
+  background: color-mix(in srgb, var(--accent-text) 7%, var(--white));
+}
+
+.composer-work-mode-options input[type="radio"] {
+  width: 13px;
+  height: 13px;
+  min-height: 0;
+  flex: 0 0 auto;
+  margin: 2px 0 0;
+  accent-color: var(--accent-text);
+}
+
+.composer-work-mode-options > label > svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--ink-soft);
+}
+
+.composer-work-mode-options > label.selected > svg {
+  color: var(--accent-text);
+}
+
+.composer-work-mode-options label > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.composer-work-mode-options strong {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.composer-work-mode-options small {
+  color: var(--ink-soft);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.composer-tool-note {
+  margin: 8px 2px 0;
+  color: var(--ink-soft);
+  font-size: 11px;
+  line-height: 1.4;
+}

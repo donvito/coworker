@@ -144,6 +144,7 @@ function coworkerFromRow(row: typeof coworkers.$inferSelect): Coworker {
     enabledSkillIds: [],
     policies: parseJson<Coworker["policies"]>(row.policiesJson, {}),
     sharedFolders: parseJson<Coworker["sharedFolders"]>(row.sharedFoldersJson, []).map(folder => ({ ...folder, id: folder.id ?? folderId(folder.path), access: folder.access ?? "read" })),
+    workMode: row.workMode === "computer" ? "computer" : "local",
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -1077,6 +1078,7 @@ export class CoworkerDatabase {
     if (input.enabledTools !== undefined) patch.enabledToolsJson = json(input.enabledTools);
     if (input.policies !== undefined) patch.policiesJson = json(input.policies);
     if (input.sharedFolders !== undefined) patch.sharedFoldersJson = json(input.sharedFolders);
+    if (input.workMode !== undefined) patch.workMode = input.workMode;
     // Single-primary invariant: promoting one coworker demotes the rest atomically.
     this.transaction(() => {
       if (input.isPrimary === true) {

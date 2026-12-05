@@ -410,6 +410,54 @@ describe("runtime stop recovery", () => {
     }
   });
 
+  it("switches work mode without a restart and sends it with the next run", async () => {
+    const root = await mkdtemp(join(tmpdir(), "coworker-work-mode-"));
+    temporaryPaths.push(root);
+    const workers: FakeWorker[] = [];
+    const service = new DesktopAppService({
+      dataPath: root,
+      credentials: new MemoryCredentialStore(),
+      allowTestModel: true,
+      workerFactory: () => {
+        const worker = new FakeWorker();
+        workers.push(worker);
+        return worker as unknown as Worker;
+      },
+    });
+    const coworker = createCoworker(service.database, root);
+    expect(coworker.workMode).toBe("local");
+    const runs = () =>
+      workers.flatMap((worker) => worker.messages).filter((message) => message.type === "run");
+
+    try {
+      createTask(service.database, coworker.id, "Local task");
+      service.runtime.enqueueTask(coworker.id);
+      await waitFor(() => runs().length === 1, "local dispatch");
+      expect(runs()[0]?.requestContext).not.toHaveProperty("workMode");
+
+      const updated = await service.updateCoworker(coworker.id, { workMode: "computer" });
+      expect(updated.workMode).toBe("computer");
+      expect(service.database.getCoworker(coworker.id).workMode).toBe("computer");
+      expect(workers).toHaveLength(1);
+
+      const first = runs()[0]!;
+      workers[0]!.emitMessage({
+        type: "run.completed",
+        coworkerId: coworker.id,
+        taskId: first.taskId,
+        runId: first.runId,
+        result: "done",
+        waitingForApproval: false,
+      });
+      createTask(service.database, coworker.id, "Computer task");
+      service.runtime.enqueueTask(coworker.id);
+      await waitFor(() => runs().length === 2, "computer dispatch");
+      expect(runs()[1]?.requestContext).toMatchObject({ workMode: "shared-computer" });
+    } finally {
+      await service.shutdown();
+    }
+  });
+
   it("drains a completion callback and blocks its late enqueue during stopAll", async () => {
     const root = await mkdtemp(join(tmpdir(), "coworker-stop-completion-"));
     temporaryPaths.push(root);
