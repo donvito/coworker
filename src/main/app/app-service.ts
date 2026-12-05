@@ -528,7 +528,7 @@ export class DesktopAppService {
       }
     }
     // Appearance and work-mode edits should not interrupt an active task or browser
-    // session; the work mode reaches the model with each run's request context.
+    // session; new tasks record the work mode and send it with their request context.
     const needsRuntimeRestart = Object.keys(input).some(
       (key) => key !== "avatarImage" && key !== "avatarIndex" && key !== "workMode",
     );

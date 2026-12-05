@@ -263,6 +263,8 @@ export const tasks = sqliteTable(
     createdAt: text("created_at").notNull(),
     startedAt: text("started_at"),
     completedAt: text("completed_at"),
+    // The coworker's work mode when the task was created, so approvals and recovery keep the original location.
+    workMode: text("work_mode"),
   },
   (table) => [
     check(

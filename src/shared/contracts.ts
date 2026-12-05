@@ -228,6 +228,8 @@ export interface Task {
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;
+  /** Where the coworker was set to work when this task was created. */
+  workMode?: CoworkerWorkMode;
   /** Set (in app snapshots) when this task reports back another coworker's work. */
   replyFromCoworkerId?: string | null;
   /** Set (in app snapshots) when this task is delegated work; the thread that asked for it. */

@@ -183,6 +183,7 @@ function taskFromRow(row: typeof tasks.$inferSelect): Task {
     createdAt: row.createdAt,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
+    workMode: row.workMode === "computer" ? "computer" : "local",
   };
 }
 
@@ -1288,7 +1289,7 @@ export class CoworkerDatabase {
   }
 
   createTask(input: CreateTaskInput, id = randomUUID()): Task {
-    this.getCoworker(input.coworkerId);
+    const coworker = this.getCoworker(input.coworkerId);
     const timestamp = now();
     const runId = input.runId ?? randomUUID();
     const threadId = input.threadId ?? `coworker:${input.coworkerId}`;
@@ -1337,6 +1338,7 @@ export class CoworkerDatabase {
         source: input.source ?? "manual",
         priority: input.priority ?? 0,
         createdAt: timestamp,
+        workMode: coworker.workMode ?? "local",
       })
       .run();
     if (input.persistUserMessage !== false) {
