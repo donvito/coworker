@@ -2155,15 +2155,32 @@ function CoworkerSurface({
   });
 
   /** The paused step's state once its approval card is decided. */
-  function approvalStepState(toolName: string, taskId: string | undefined): ToolStep["state"] {
-    const latest = approvals
-      .filter((approval) => approval.actionType === toolName && (!taskId || approval.taskId === taskId))
-      .reduce<Approval | null>((last, approval) => (!last || approval.createdAt > last.createdAt ? approval : last), null);
-    if (!latest || latest.status === "PENDING") return "approval";
-    return latest.status === "REJECTED" || latest.status === "EXPIRED" ? "skipped" : "done";
+  function approvalStepState(
+    toolName: string,
+    taskId: string | undefined,
+    pausedAt: string,
+  ): ToolStep["state"] {
+    // The step's approval is the first one for this tool created after the run started.
+    const match = approvals
+      .filter(
+        (approval) =>
+          approval.actionType === toolName &&
+          (!taskId || approval.taskId === taskId) &&
+          approval.createdAt >= pausedAt,
+      )
+      .reduce<Approval | null>(
+        (first, approval) => (!first || approval.createdAt < first.createdAt ? approval : first),
+        null,
+      );
+    if (!match || match.status === "PENDING") return "approval";
+    return match.status === "REJECTED" || match.status === "EXPIRED" ? "skipped" : "done";
   }
 
-  function renderActivityRun(calls: readonly ToolCall[], taskId: string | undefined) {
+  function renderActivityRun(
+    calls: readonly ToolCall[],
+    taskId: string | undefined,
+    startedAt: string,
+  ) {
     const steps: ToolStep[] = [];
     const outcomes: ToolCall[] = [];
     for (const toolCall of calls) {
@@ -2173,26 +2190,28 @@ function CoworkerSurface({
       );
       const resultStatus = toolMessage ? parseToolResultStatus(toolMessage.content) : null;
       const failed = Boolean(resultStatus?.isError) && !recoveredToolCallIds.has(toolCall.id);
+      const name = canonicalToolName(toolCall.function.name);
+      const paused = Boolean(toolMessage && isApprovalPauseResult(toolMessage.content));
+      const state: ToolStep["state"] = failed
+        ? "failed"
+        : paused
+          ? approvalStepState(name, taskId, startedAt)
+          : // A call with no result after the run ended was interrupted; don't spin forever.
+            toolMessage || !agent.isRunning
+            ? "done"
+            : "running";
       steps.push({
         id: toolCall.id,
         name: toolCall.function.name,
         arguments: toolCall.function.arguments,
-        // A call with no result after the run ended was interrupted; don't spin forever.
-        state: failed
-          ? "failed"
-          : toolMessage && isApprovalPauseResult(toolMessage.content)
-            ? approvalStepState(canonicalToolName(toolCall.function.name), taskId)
-            : toolMessage || !agent.isRunning
-              ? "done"
-              : "running",
+        state,
         error: failed ? (resultStatus?.error ?? undefined) : undefined,
       });
-      const name = canonicalToolName(toolCall.function.name);
       const keepVisible =
         outcomeToolNames.has(name) ||
         (name === "files.write" && artifactTargetsFromResult(toolMessage?.content).length > 0);
       // A retried failure stays in the log only; its successful retry shows the card.
-      if (keepVisible && !resultStatus?.isError && !isApprovalPauseResult(toolMessage?.content)) {
+      if (keepVisible && !resultStatus?.isError && (!paused || state === "done")) {
         outcomes.push(toolCall);
       }
     }
@@ -3602,7 +3621,11 @@ function CoworkerSurface({
                     ) : null}
                     </MessageImageGallery>
                     {activityRuns.runs.has(message.id)
-                      ? renderActivityRun(activityRuns.runs.get(message.id) ?? [], storedMessage?.taskId ?? undefined)
+                      ? renderActivityRun(
+                          activityRuns.runs.get(message.id) ?? [],
+                          storedMessage?.taskId ?? undefined,
+                          messageTimeFor(message.id),
+                        )
                       : null}
                       {content || imageCount > 0 ? (
                         <small className="workroom-message-meta">
