@@ -434,6 +434,7 @@ describe("runtime stop recovery", () => {
       service.runtime.enqueueTask(coworker.id);
       await waitFor(() => runs().length === 1, "local dispatch");
       expect(runs()[0]?.requestContext).not.toHaveProperty("workMode");
+      expect(runs()[0]?.requestContext).not.toHaveProperty("workModeNote");
 
       const updated = await service.updateCoworker(coworker.id, { workMode: "computer" });
       expect(updated.workMode).toBe("computer");
@@ -453,6 +454,7 @@ describe("runtime stop recovery", () => {
       service.runtime.enqueueTask(coworker.id);
       await waitFor(() => runs().length === 2, "computer dispatch");
       expect(runs()[1]?.requestContext).toMatchObject({ workMode: "shared-computer" });
+      expect(runs()[1]?.requestContext?.workModeNote).toMatch(/computer-use/);
 
       // A task keeps the mode it was created with, e.g. when it resumes after an approval.
       const computerTask = createTask(service.database, coworker.id, "Queued computer task");
