@@ -30,12 +30,14 @@ import type {
   ModelEndpoint,
   Message as StoredMessage,
   Schedule,
+  ToolCall as StoredToolCall,
   Task,
   TaskImageAttachmentSummary,
   Skill,
 } from "@shared/contracts";
 import { isDiscussionPass } from "@shared/discussion";
 import { IpcCoworkerAgent } from "../copilot/IpcCoworkerAgent";
+import { historyTaskId, historyToolMessages } from "../lib/history-tool-messages";
 import {
   insertMention,
   mentionSuggestions as suggestMentions,
@@ -337,6 +339,33 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+async function loadConversationHistory(conversationId: string): Promise<{
+  conversationId: string;
+  messages: StoredMessage[];
+  toolCalls: StoredToolCall[];
+}> {
+  const [messages, toolCalls] = await Promise.all([
+    window.coworker.messages.listConversation(conversationId),
+    window.coworker.messages.listConversationToolCalls?.(conversationId).catch(() => []) ?? [],
+  ]);
+  return { conversationId, messages, toolCalls };
+}
+
+/** Interleaves saved tool activity with the stored chat by time. */
+function withHistoryToolMessages<M extends { id: string; createdAt: string }>(
+  messages: readonly M[],
+  history: ReturnType<typeof historyToolMessages>,
+): Array<Omit<M, "createdAt"> | ReturnType<typeof historyToolMessages>["messages"][number]> {
+  const timed = [
+    ...messages.map(({ createdAt, ...message }) => ({ time: createdAt, message })),
+    ...history.messages.map((message) => ({ time: history.times.get(message.id) ?? "", message })),
+  ];
+  return timed
+    .map((entry, index) => ({ ...entry, index }))
+    .sort((left, right) => left.time.localeCompare(right.time) || left.index - right.index)
+    .map(({ message }) => message);
+}
+
 export function mergeConversationMessages(
   loaded: { conversationId: string; messages: StoredMessage[] } | null,
   live: StoredMessage[],
@@ -602,6 +631,7 @@ export function CoworkerDetailPage({
   const [loadedConversationHistory, setLoadedConversationHistory] = useState<{
     conversationId: string;
     messages: StoredMessage[];
+    toolCalls?: StoredToolCall[];
   } | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const managingCoworker =
@@ -663,14 +693,10 @@ export function CoworkerDetailPage({
 
   useEffect(() => {
     let cancelled = false;
-    void window.coworker.messages
-      .listConversation(activeConversationId)
+    void loadConversationHistory(activeConversationId)
       .then((history) => {
         if (!cancelled) {
-          setLoadedConversationHistory({
-            conversationId: activeConversationId,
-            messages: history,
-          });
+          setLoadedConversationHistory(history);
           setHistoryVersion((version) => version + 1);
         }
       })
@@ -708,19 +734,32 @@ export function CoworkerDetailPage({
     onSelectCoworker(target);
   }
 
+  const historyTools = useMemo(
+    () =>
+      historyToolMessages(
+        loadedConversationHistory?.conversationId === displayConversationId
+          ? (loadedConversationHistory.toolCalls ?? [])
+          : [],
+      ),
+    [loadedConversationHistory, displayConversationId],
+  );
   const agent = useMemo(
     () =>
       conversationAgent(coworker.id, {
         agentId: coworker.id,
         description: `${coworker.name} · ${coworker.role}`,
         threadId: displayConversationId,
-        initialMessages: conversationMessages
-          .filter((message) => message.role === "user" || message.role === "assistant")
-          .map((message) => ({
-            id: message.id,
-            role: message.role as "user" | "assistant",
-            content: message.content,
-          })),
+        initialMessages: withHistoryToolMessages(
+          conversationMessages
+            .filter((message) => message.role === "user" || message.role === "assistant")
+            .map((message) => ({
+              id: message.id,
+              role: message.role as "user" | "assistant",
+              content: message.content,
+              createdAt: message.createdAt,
+            })),
+          historyTools,
+        ),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reseeded via historyVersion
     [coworker.id, displayConversationId, historyVersion],
@@ -756,14 +795,10 @@ export function CoworkerDetailPage({
     ).length;
     if (snapshotVisibleCount <= agentVisibleCount) return;
     let cancelled = false;
-    void window.coworker.messages
-      .listConversation(activeConversationId)
+    void loadConversationHistory(activeConversationId)
       .then((history) => {
         if (cancelled) return;
-        setLoadedConversationHistory({
-          conversationId: activeConversationId,
-          messages: history,
-        });
+        setLoadedConversationHistory(history);
         setHistoryVersion((version) => version + 1);
       })
       .catch(() => undefined);
@@ -817,6 +852,7 @@ export function CoworkerDetailPage({
             allMessages={messages}
             latestMessages={latestMessages}
             storedMessages={conversationMessages}
+            historyMessageTimes={historyTools.times}
             imageAttachments={imageAttachments}
           messageImages={messageImages}
             schedules={schedules}
@@ -1964,6 +2000,7 @@ function CoworkerSurface({
   allMessages,
   latestMessages,
   storedMessages,
+  historyMessageTimes,
   imageAttachments,
   messageImages = [],
   schedules,
@@ -1993,6 +2030,8 @@ function CoworkerSurface({
   allMessages: StoredMessage[];
   latestMessages: Map<string, StoredMessage>;
   storedMessages: StoredMessage[];
+  /** Times of tool activity rebuilt from saved tool calls. */
+  historyMessageTimes: ReadonlyMap<string, string>;
   imageAttachments: TaskImageAttachmentSummary[];
   messageImages?: MessageImageSet[];
   schedules: Schedule[];
@@ -2106,7 +2145,10 @@ function CoworkerSurface({
     [storedMessages],
   );
   const messageTimeFor = (messageId: string): string => {
-    let time = messageTimes.get(messageId) ?? liveMessageTimes.current.get(messageId);
+    let time =
+      messageTimes.get(messageId) ??
+      historyMessageTimes.get(messageId) ??
+      liveMessageTimes.current.get(messageId);
     if (!time) {
       time = new Date().toISOString();
       liveMessageTimes.current.set(messageId, time);
@@ -2156,12 +2198,14 @@ function CoworkerSurface({
 
   /** The paused step's state once its approval card is decided. */
   function approvalStepState(
+    toolCallId: string,
     toolName: string,
     taskId: string | undefined,
     pausedAt: string,
   ): ToolStep["state"] {
-    // The step's approval is the first one for this tool created after the run started.
-    const match = approvals
+    // Saved calls carry the approval's own tool call id; live ones match the
+    // first approval for this tool created after the run started.
+    const match = approvals.find((approval) => approval.toolCallId === toolCallId) ?? approvals
       .filter(
         (approval) =>
           approval.actionType === toolName &&
@@ -2195,7 +2239,7 @@ function CoworkerSurface({
       const state: ToolStep["state"] = failed
         ? "failed"
         : paused
-          ? approvalStepState(name, taskId, startedAt)
+          ? approvalStepState(toolCall.id, name, taskId, startedAt)
           : // A call with no result after the run ended was interrupted; don't spin forever.
             toolMessage || !agent.isRunning
             ? "done"
@@ -3624,7 +3668,7 @@ function CoworkerSurface({
                     {activityRuns.runs.has(message.id)
                       ? renderActivityRun(
                           activityRuns.runs.get(message.id) ?? [],
-                          storedMessage?.taskId ?? undefined,
+                          storedMessage?.taskId ?? historyTaskId(message.id),
                           messageTimeFor(message.id),
                         )
                       : null}

@@ -709,6 +709,7 @@ export interface DesktopApi {
   messages: {
     list(coworkerId: string, taskId?: string): Promise<Message[]>;
     listConversation(conversationId: string): Promise<Message[]>;
+    listConversationToolCalls(conversationId: string): Promise<ToolCall[]>;
   };
   approvals: {
     list(status?: ApprovalStatus): Promise<Approval[]>;

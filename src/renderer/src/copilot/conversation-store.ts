@@ -2,6 +2,7 @@ import type { AgentConfig } from "@ag-ui/client";
 import type { DesktopEvent } from "@shared/contracts";
 import { RunEventJournal, type RunEvent } from "@shared/run-event-journal";
 import { IpcCoworkerAgent } from "./IpcCoworkerAgent";
+import { isHistoryToolMessageId } from "../lib/history-tool-messages";
 
 const agents = new Map<string, IpcCoworkerAgent>();
 export const selectedConversations = new Map<string, string>();
@@ -10,9 +11,19 @@ export function conversationAgent(coworkerId: string, config: AgentConfig): IpcC
   let agent = agents.get(key);
   if (!agent) { agent = new IpcCoworkerAgent(coworkerId, config); agents.set(key, agent); }
   else if (!agent.isStreaming && !agent.isRunning) {
+    const initial = config.initialMessages ?? [];
     const known = new Set(agent.messages.map(message => message.id));
-    const missing = (config.initialMessages ?? []).filter(message => !known.has(message.id));
-    if (missing.length) agent.setMessages([...agent.messages, ...missing]);
+    // Saved activity would duplicate tool calls this agent already streamed live.
+    const hasLiveTools = agent.messages.some(message => message.role === 'tool' && !isHistoryToolMessageId(message.id));
+    const missing = initial.filter(message => !known.has(message.id) && !(hasLiveTools && isHistoryToolMessageId(message.id)));
+    if (missing.some(message => isHistoryToolMessageId(message.id))) {
+      const added = new Set(missing.map(message => message.id));
+      const initialIds = new Set(initial.map(message => message.id));
+      agent.setMessages([
+        ...initial.filter(message => known.has(message.id) || added.has(message.id)),
+        ...agent.messages.filter(message => !initialIds.has(message.id)),
+      ]);
+    } else if (missing.length) agent.setMessages([...agent.messages, ...missing]);
   }
   return agent;
 }

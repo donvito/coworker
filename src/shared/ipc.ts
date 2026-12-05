@@ -59,6 +59,7 @@ export const ipcChannels = {
   tasksCancel: "coworker:tasks:cancel",
   messagesList: "coworker:messages:list",
   messagesListConversation: "coworker:messages:list-conversation",
+  messagesListConversationToolCalls: "coworker:messages:list-conversation-tool-calls",
   approvalsList: "coworker:approvals:list",
   approvalsDecide: "coworker:approvals:decide",
   artifactsOpen: "coworker:artifacts:open",

@@ -382,6 +382,9 @@ export function registerIpc(input: {
       Number.MAX_SAFE_INTEGER,
     ),
   );
+  handle(ipcChannels.messagesListConversationToolCalls, (_event, conversationId) =>
+    input.service.database.listConversationToolCalls(idSchema.parse(conversationId)),
+  );
 
   handle(ipcChannels.artifactsStatus, (_event, id) =>
     artifactFileStatus(input.service.database, idSchema.parse(id)),

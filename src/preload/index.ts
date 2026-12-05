@@ -93,6 +93,8 @@ const api: DesktopApi = {
       ipcRenderer.invoke(ipcChannels.messagesList, coworkerId, taskId),
     listConversation: (conversationId) =>
       ipcRenderer.invoke(ipcChannels.messagesListConversation, conversationId),
+    listConversationToolCalls: (conversationId) =>
+      ipcRenderer.invoke(ipcChannels.messagesListConversationToolCalls, conversationId),
   },
   approvals: {
     list: (status) => ipcRenderer.invoke(ipcChannels.approvalsList, status),

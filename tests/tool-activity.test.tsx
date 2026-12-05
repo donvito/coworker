@@ -106,3 +106,33 @@ describe("ToolActivity", () => {
     expect(screen.getByText("SMTP is not configured")).toBeTruthy();
   });
 });
+
+describe("historyToolMessages", () => {
+  const base = { coworkerId: "w", idempotencyKey: "k", completedAt: null };
+  it("rebuilds saved calls as one tool-only message per task with results", async () => {
+    const { historyToolMessages, historyTaskId, isHistoryToolMessageId } = await import(
+      "@renderer/lib/history-tool-messages"
+    );
+    const { messages, times } = historyToolMessages([
+      { ...base, id: "c1", taskId: "t1", toolName: "files.write", arguments: { path: "a.txt" }, result: { path: "a.txt" }, status: "COMPLETED", createdAt: "2026-01-01T00:00:01Z" },
+      { ...base, id: "c2", taskId: "t1", toolName: "files.read", arguments: {}, result: { error: "missing" }, status: "FAILED", createdAt: "2026-01-01T00:00:02Z" },
+      { ...base, id: "c3", taskId: "t2", toolName: "email.send", arguments: {}, result: null, status: "WAITING_FOR_APPROVAL", createdAt: "2026-01-01T00:00:03Z" },
+      { ...base, id: "c4", taskId: "t2", toolName: "web.search", arguments: {}, result: null, status: "RUNNING", createdAt: "2026-01-01T00:00:04Z" },
+    ]);
+    expect(messages.map((message) => message.id)).toEqual([
+      "history-task:t1",
+      "history-result:c1",
+      "history-result:c2",
+      "history-task:t2",
+      "history-result:c3",
+    ]);
+    expect(messages[0]).toMatchObject({ role: "assistant", toolCalls: [{ id: "c1" }, { id: "c2" }] });
+    expect(messages[1]).toMatchObject({ role: "tool", toolCallId: "c1", content: '{"path":"a.txt"}' });
+    expect(JSON.parse((messages[2] as { content: string }).content)).toEqual({ isError: true, error: "missing" });
+    expect(isApprovalPauseResult((messages[4] as { content: string }).content)).toBe(true);
+    expect(times.get("history-task:t2")).toBe("2026-01-01T00:00:03Z");
+    expect(historyTaskId("history-task:t2")).toBe("t2");
+    expect(isHistoryToolMessageId("history-result:c1")).toBe(true);
+    expect(isHistoryToolMessageId("m1")).toBe(false);
+  });
+});
