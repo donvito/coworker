@@ -11777,3 +11777,8 @@ button.message-image-card:focus-visible {
   font-size: 11px;
   line-height: 1.4;
 }
+
+.composer-tool-note .text-button {
+  min-height: 0;
+  font-size: 11px;
+}

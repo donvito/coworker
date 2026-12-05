@@ -310,6 +310,19 @@ export function ComposerTools({
                 Install the computer-use skill in Settings → Skills so {coworker.name} can use the computer.
               </p>
             ) : null}
+            {workMode === "computer" && computerSkill && !computerSkillEnabled ? (
+              <p className="composer-tool-note" role="status">
+                The computer-use skill is off for {coworker.name}, so the computer tools are unavailable.{" "}
+                <button
+                  className="text-button"
+                  disabled={working}
+                  onClick={() => void toggleSkill(computerSkill, true)}
+                  type="button"
+                >
+                  Turn it on
+                </button>
+              </p>
+            ) : null}
             {error ? <p className="composer-tool-error">{error}</p> : null}
           </div>
         ) : null}

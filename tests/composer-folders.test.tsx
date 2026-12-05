@@ -106,3 +106,12 @@ it("switches back to the local workspace and flags a computer that is turned off
   fireEvent.click(within(screen.getByRole("radiogroup", { name: "Work mode" })).getByRole("radio", { name: /Local workspace/ }));
   await waitFor(() => expect(update).toHaveBeenCalledWith("ava", { workMode: "local" }));
 });
+
+it("offers to turn the computer-use skill back on in shared computer mode", async () => {
+  const { update } = setupWorkMode({ workMode: "computer", enabledSkillIds: ["web"] });
+  fireEvent.click(screen.getByRole("button", { name: "Work mode: Shared computer" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Turn it on" }));
+  await waitFor(() => expect(update).toHaveBeenCalledWith("ava", {
+    enabledSkillIds: ["web", "bundled:computer-use"],
+  }));
+});
