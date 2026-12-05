@@ -1767,6 +1767,17 @@ export class CoworkerDatabase {
     return rows.map(toolCallFromRow);
   }
 
+  listConversationToolCalls(conversationId: string): ToolCall[] {
+    return this.database
+      .select({ toolCall: toolCalls })
+      .from(toolCalls)
+      .innerJoin(tasks, eq(tasks.id, toolCalls.taskId))
+      .where(eq(tasks.threadId, conversationId))
+      .orderBy(asc(toolCalls.createdAt))
+      .all()
+      .map((row) => toolCallFromRow(row.toolCall));
+  }
+
   listCompletedToolCalls(toolName: string): ToolCall[] {
     return this.database
       .select()

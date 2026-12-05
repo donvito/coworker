@@ -11775,3 +11775,187 @@ button.message-image-card:focus-visible {
   min-height: 0;
   font-size: 11px;
 }
+
+/* Collapsed, plain-language view of what a coworker is doing. */
+.tool-activity-wrap {
+  display: flex;
+  width: min(620px, 92%);
+  flex-direction: column;
+  gap: 6px;
+}
+
+.conversation-thread .tool-activity-wrap {
+  width: min(570px, 94%);
+}
+
+.tool-activity-wrap .workroom-tool {
+  width: 100%;
+}
+
+.tool-activity {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.tool-activity summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  list-style: none;
+  border: 1px solid var(--line-subtle);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--white) 60%, transparent);
+  user-select: none;
+}
+
+.tool-activity summary::-webkit-details-marker {
+  display: none;
+}
+
+.tool-activity summary:hover {
+  border-color: var(--line-strong);
+}
+
+.tool-activity[open] summary {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.tool-activity-status {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--forest);
+}
+
+.tool-activity-status svg {
+  width: 14px;
+  height: 14px;
+}
+
+.tool-activity-failed .tool-activity-status {
+  color: var(--amber);
+}
+
+.tool-activity-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--forest-soft);
+  border-top-color: var(--forest);
+  border-radius: 50%;
+  animation: tool-activity-spin 0.8s linear infinite;
+}
+
+@keyframes tool-activity-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tool-activity-spinner {
+    animation: none;
+  }
+}
+
+.tool-activity-headline {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.tool-activity-headline strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tool-activity-headline small {
+  overflow: hidden;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-activity-problem {
+  flex: none;
+  padding: 1px 7px;
+  color: var(--amber-text);
+  font-size: 11px;
+  background: var(--amber-soft);
+  border-radius: 999px;
+}
+
+.tool-activity-toggle {
+  flex: none;
+  font-size: 11px;
+}
+
+.tool-activity-toggle::after {
+  content: " ▸";
+}
+
+.tool-activity[open] .tool-activity-toggle::after {
+  content: " ▾";
+}
+
+.tool-activity-steps {
+  display: flex;
+  max-height: 280px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow-y: auto;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  border: 1px solid var(--line-subtle);
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+}
+
+.tool-activity-step {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  align-items: start;
+  gap: 8px;
+}
+
+.tool-activity-step svg {
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+}
+
+.tool-activity-step > span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.tool-activity-step small {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-activity-step-failed {
+  color: var(--amber-text);
+}
+
+.tool-activity-step .tool-activity-error {
+  white-space: normal;
+}
+
+.tool-activity-approval .tool-activity-status,
+.tool-activity-step-approval {
+  color: var(--ember);
+}
+
+.tool-activity-step-skipped {
+  color: var(--ink-soft);
+}

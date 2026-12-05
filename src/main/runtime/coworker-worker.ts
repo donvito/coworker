@@ -18,6 +18,7 @@ import {
   type MutableModels,
 } from "@earendil-works/pi-ai";
 import { getToolCatalogEntry } from "@shared/tool-catalog";
+import { approvalPauseText } from "@shared/tool-result-status";
 import { isoWithLocalOffset, shiftTimestampsDeep } from "@shared/time";
 import { formatGrantedFolders } from "@shared/folder-access-prompt";
 import { formatModelSelectableSkills } from "@shared/pi-skill-prompt";
@@ -213,7 +214,7 @@ function createProxyTool(controlledName: string, providerName: string): AgentToo
           content: [
             {
               type: "text",
-              text: `Approval required before ${controlledName} can run. The task is safely paused.`,
+              text: approvalPauseText(controlledName),
             },
           ],
           details: response,

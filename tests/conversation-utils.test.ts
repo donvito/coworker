@@ -4,7 +4,6 @@ import {
   filterConversations,
   messageDayKey,
   messageDayLabel,
-  summarizeActivity,
   updateLiveResponses,
 } from "@renderer/lib/conversation-utils";
 import type { Conversation, Message, Task } from "@shared/contracts";
@@ -173,22 +172,5 @@ describe("live conversation responses", () => {
       status: "failed",
       error: "Provider unavailable",
     });
-  });
-});
-
-describe("summarizeActivity", () => {
-  it("folds repeated tool calls and keeps only the latest rows", () => {
-    const names = ["a", "b", "b", "c", "d", "d", "d", "e", "f"];
-    const activity = Object.fromEntries(names.map((name, index) => [`call-${index}`, { name, done: index < names.length - 1 }]));
-    expect(summarizeActivity(activity)).toEqual({
-      earlierSteps: 3,
-      groups: [
-        { name: "c", count: 1, done: true },
-        { name: "d", count: 3, done: true },
-        { name: "e", count: 1, done: true },
-        { name: "f", count: 1, done: false },
-      ],
-    });
-    expect(summarizeActivity(undefined)).toEqual({ earlierSteps: 0, groups: [] });
   });
 });

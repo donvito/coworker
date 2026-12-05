@@ -2,6 +2,7 @@ import type { AgentConfig } from "@ag-ui/client";
 import type { DesktopEvent } from "@shared/contracts";
 import { RunEventJournal, type RunEvent } from "@shared/run-event-journal";
 import { IpcCoworkerAgent } from "./IpcCoworkerAgent";
+import { isHistoryToolMessageId, mergeHistoryIntoLive } from "../lib/history-tool-messages";
 
 const agents = new Map<string, IpcCoworkerAgent>();
 export const selectedConversations = new Map<string, string>();
@@ -10,11 +11,22 @@ export function conversationAgent(coworkerId: string, config: AgentConfig): IpcC
   let agent = agents.get(key);
   if (!agent) { agent = new IpcCoworkerAgent(coworkerId, config); agents.set(key, agent); }
   else if (!agent.isStreaming && !agent.isRunning) {
+    const initial = config.initialMessages ?? [];
     const known = new Set(agent.messages.map(message => message.id));
-    const missing = (config.initialMessages ?? []).filter(message => !known.has(message.id));
-    if (missing.length) agent.setMessages([...agent.messages, ...missing]);
+    const missing = initial.filter(message => !known.has(message.id));
+    const hasHistory = [...agent.messages, ...initial].some(message => isHistoryToolMessageId(message.id));
+    if (hasHistory) agent.setMessages(mergeHistoryIntoLive(agent.messages, initial));
+    else if (missing.length) agent.setMessages([...agent.messages, ...missing]);
   }
   return agent;
+}
+
+/** Tool call ids this surface streamed live for a chat it still holds. */
+export function liveToolCallIds(coworkerId: string, threadId: string): string[] {
+  const agent = agents.get(`${coworkerId}:${threadId}`);
+  if (!agent) return [];
+  return agent.messages.flatMap(message =>
+    message.role === 'assistant' && !isHistoryToolMessageId(message.id) ? (message.toolCalls ?? []).map(call => call.id) : []);
 }
 
 let started = false;

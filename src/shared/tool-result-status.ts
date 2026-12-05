@@ -7,6 +7,17 @@ export interface ToolResultStatus {
 
 export type ToolResultSuccessPredicate = (result: unknown) => boolean;
 
+const approvalPauseSuffix = "can run. The task is safely paused.";
+
+/** The tool result recorded when an action pauses for the user's approval. */
+export function approvalPauseText(toolName: string): string {
+  return `Approval required before ${toolName} ${approvalPauseSuffix}`;
+}
+
+export function isApprovalPauseResult(result: unknown): boolean {
+  return typeof result === "string" && result.startsWith("Approval required before ") && result.endsWith(approvalPauseSuffix);
+}
+
 /**
  * Reads the structured error envelope emitted for failed tool executions.
  * Historical tool results can contain arbitrary plain text, so those remain
