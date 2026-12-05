@@ -138,33 +138,54 @@ describe("historyToolMessages", () => {
 });
 
 describe("mergeHistoryIntoLive", () => {
-  it("places saved activity before its reply, refreshes it, and skips calls already shown live", async () => {
+  it("keeps stored order, refreshes saved activity, and keeps live-only messages after their anchor", async () => {
     const { mergeHistoryIntoLive } = await import("@renderer/lib/history-tool-messages");
-    const call = (id: string, name: string, args: string) => ({ id, type: "function" as const, function: { name, arguments: args } });
     const live = [
       { id: "u1", role: "user" },
-      { id: "a-live", role: "assistant", toolCalls: [call("x1", "files_read", '{"path":"a","n":1}')] },
-      { id: "r-live", role: "tool", toolCallId: "x1" },
+      { id: "a-live", role: "assistant" },
+      { id: "r-live", role: "tool" },
       { id: "a1", role: "assistant" },
-      { id: "history-result:old", role: "tool", toolCallId: "old", content: "stale" },
+      { id: "history-result:old", role: "tool", content: "stale" },
+      { id: "u-unsaved", role: "user" },
     ];
     const initial = [
+      { id: "u0", role: "user" },
+      { id: "history-task:t0", role: "assistant" },
+      { id: "a0", role: "assistant" },
       { id: "u1", role: "user" },
-      { id: "history-task:t1", role: "assistant", toolCalls: [call("s1", "files.read", '{"n":1,"path":"a"}')] },
-      { id: "history-result:s1", role: "tool", toolCallId: "s1" },
       { id: "a1", role: "assistant" },
-      { id: "history-task:t2", role: "assistant", toolCalls: [call("s2", "web.search", "{}")] },
-      { id: "history-result:s2", role: "tool", toolCallId: "s2" },
+      { id: "history-task:t2", role: "assistant" },
+      { id: "history-result:old", role: "tool", content: "fresh" },
       { id: "a2", role: "assistant" },
     ];
-    expect(mergeHistoryIntoLive(live, initial).map((message) => message.id)).toEqual([
+    const merged = mergeHistoryIntoLive(live, initial);
+    expect(merged.map((message) => message.id)).toEqual([
+      "u0",
+      "history-task:t0",
+      "a0",
       "u1",
       "a-live",
       "r-live",
       "a1",
+      "u-unsaved",
       "history-task:t2",
-      "history-result:s2",
+      "history-result:old",
       "a2",
     ]);
+    expect(merged.find((message) => message.id === "history-result:old")).toMatchObject({ content: "fresh" });
+  });
+
+  it("derives the ids the gateway saves live calls under", async () => {
+    const { createHash } = await import("node:crypto");
+    const { savedToolCallIds } = await import("@renderer/lib/history-tool-messages");
+    const expected = createHash("sha256").update("task-1\0call-9").digest("hex");
+    expect(await savedToolCallIds(["task-1"], ["call-9"])).toEqual(new Set([expected]));
+  });
+
+  it("leaves out calls already shown live", async () => {
+    const { historyToolMessages } = await import("@renderer/lib/history-tool-messages");
+    const call = { coworkerId: "w", idempotencyKey: "k", completedAt: null, taskId: "t", toolName: "files.read", arguments: {}, result: {}, status: "COMPLETED" as const, createdAt: "2026-01-01T00:00:00Z" };
+    const { messages } = historyToolMessages([{ ...call, id: "a" }, { ...call, id: "b" }], new Set(["a"]));
+    expect(messages.map((message) => message.id)).toEqual(["history-task:t", "history-result:b"]);
   });
 });

@@ -21,6 +21,14 @@ export function conversationAgent(coworkerId: string, config: AgentConfig): IpcC
   return agent;
 }
 
+/** Tool call ids this surface streamed live for a chat it still holds. */
+export function liveToolCallIds(coworkerId: string, threadId: string): string[] {
+  const agent = agents.get(`${coworkerId}:${threadId}`);
+  if (!agent) return [];
+  return agent.messages.flatMap(message =>
+    message.role === 'assistant' && !isHistoryToolMessageId(message.id) ? (message.toolCalls ?? []).map(call => call.id) : []);
+}
+
 let started = false;
 let ready = false;
 const journal = new RunEventJournal();

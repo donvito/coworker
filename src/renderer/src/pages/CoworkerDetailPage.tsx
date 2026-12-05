@@ -2,7 +2,12 @@ import { WorkspaceFiles } from "../components/WorkspaceFiles";
 import { CoworkerFolderAccess } from "../components/CoworkerFolderAccess";
 import { SidebarClock } from "../components/SidebarClock";
 import { hasConfiguredModel, modelNotConfiguredMessage } from "@shared/model-configuration";
-import { conversationAgent, selectedConversations, subscribeConversationEvents } from "../copilot/conversation-store";
+import {
+  conversationAgent,
+  liveToolCallIds,
+  selectedConversations,
+  subscribeConversationEvents,
+} from "../copilot/conversation-store";
 import {
   Fragment,
   useEffect,
@@ -37,7 +42,12 @@ import type {
 } from "@shared/contracts";
 import { isDiscussionPass } from "@shared/discussion";
 import { IpcCoworkerAgent } from "../copilot/IpcCoworkerAgent";
-import { historyTaskId, historyToolMessages, isHistoryToolMessageId } from "../lib/history-tool-messages";
+import {
+  historyTaskId,
+  historyToolMessages,
+  isHistoryToolMessageId,
+  savedToolCallIds,
+} from "../lib/history-tool-messages";
 import {
   insertMention,
   mentionSuggestions as suggestMentions,
@@ -339,16 +349,26 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-async function loadConversationHistory(conversationId: string): Promise<{
+async function loadConversationHistory(
+  coworkerId: string,
+  conversationId: string,
+): Promise<{
   conversationId: string;
   messages: StoredMessage[];
   toolCalls: StoredToolCall[];
+  shownLiveToolCallIds: Set<string>;
 }> {
   const [messages, toolCalls] = await Promise.all([
     window.coworker.messages.listConversation(conversationId),
     window.coworker.messages.listConversationToolCalls?.(conversationId).catch(() => []) ?? [],
   ]);
-  return { conversationId, messages, toolCalls };
+  const liveIds = liveToolCallIds(coworkerId, conversationId);
+  const shownLiveToolCallIds = liveIds.length
+    ? await savedToolCallIds([...new Set(toolCalls.map((call) => call.taskId))], liveIds).catch(
+        () => new Set<string>(),
+      )
+    : new Set<string>();
+  return { conversationId, messages, toolCalls, shownLiveToolCallIds };
 }
 
 /** Interleaves saved tool activity with the stored chat by time. */
@@ -632,6 +652,7 @@ export function CoworkerDetailPage({
     conversationId: string;
     messages: StoredMessage[];
     toolCalls?: StoredToolCall[];
+    shownLiveToolCallIds?: Set<string>;
   } | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const managingCoworker =
@@ -693,7 +714,7 @@ export function CoworkerDetailPage({
 
   useEffect(() => {
     let cancelled = false;
-    void loadConversationHistory(activeConversationId)
+    void loadConversationHistory(coworker.id, activeConversationId)
       .then((history) => {
         if (!cancelled) {
           setLoadedConversationHistory(history);
@@ -740,6 +761,7 @@ export function CoworkerDetailPage({
         loadedConversationHistory?.conversationId === displayConversationId
           ? (loadedConversationHistory.toolCalls ?? [])
           : [],
+        loadedConversationHistory?.shownLiveToolCallIds,
       ),
     [loadedConversationHistory, displayConversationId],
   );
@@ -797,7 +819,7 @@ export function CoworkerDetailPage({
     ).length;
     if (snapshotVisibleCount <= agentVisibleCount) return;
     let cancelled = false;
-    void loadConversationHistory(activeConversationId)
+    void loadConversationHistory(coworker.id, activeConversationId)
       .then((history) => {
         if (cancelled) return;
         setLoadedConversationHistory(history);
