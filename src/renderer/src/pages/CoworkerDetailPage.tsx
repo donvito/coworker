@@ -2211,7 +2211,8 @@ function CoworkerSurface({
         outcomeToolNames.has(name) ||
         (name === "files.write" && artifactTargetsFromResult(toolMessage?.content).length > 0);
       // A retried failure stays in the log only; its successful retry shows the card.
-      if (keepVisible && !resultStatus?.isError && (!paused || state === "done")) {
+      // A paused call's result is only the pause notice; its approval card shows the real outcome.
+      if (keepVisible && !resultStatus?.isError && !paused) {
         outcomes.push(toolCall);
       }
     }
