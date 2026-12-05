@@ -16,7 +16,7 @@ export interface RequestContext {
 }
 
 export const sharedComputerWorkModeNote =
-  'Shared computer mode is on: load the computer-use skill. Bare "locally" means the local workspace: use it without asking. If the user says "my computer" or "my machine" without choosing a place, first ask, before any tool call: "I can\'t use your own computer. Should I do this on my shared computer or in my local workspace?" Never offer the user\'s machine as a choice.';
+  'Shared computer mode is on: load the computer-use skill. Bare "locally" means the local workspace: use it without asking, unless the task needs commands run (the workspace has no shell), then ask whether to use the shared computer. If the user says "my computer" or "my machine" without choosing a place, first ask, before any tool call: "I can\'t use your own computer. Should I do this on my shared computer or in my local workspace?" Never offer the user\'s machine as a choice.';
 
 /** Decode persisted transport identity, never message text or paired accounts.
  * Local covers desktop and CLI. This is context, not an authorization signal.
