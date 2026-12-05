@@ -1688,7 +1688,7 @@ export function CreateGroupChannelModal({
           />
         </label>
         <fieldset className="group-member-picker">
-          <legend>Coworkers</legend>
+          <legend>Bots</legend>
           {coworkers.map((coworker) => (
             <label key={coworker.id}>
               <input
@@ -2962,7 +2962,7 @@ function CoworkerSurface({
             >
               <Icon name="back" />
             </button>
-            <h1>Team</h1>
+            <h1>Bots</h1>
           </span>
           <span className="conversation-roster-actions">
             <button
@@ -3133,8 +3133,8 @@ function CoworkerSurface({
                     <RosterSectionGroup
                       collapsed={!searching && sections.collapsed.includes(unassignedSectionKey)}
                       count={grouped.unassigned.length}
-                      emptyHint="Drag coworkers here to take them out of a group"
-                      label="Coworkers"
+                      emptyHint="Drag bots here to take them out of a group"
+                      label="Bots"
                       onDropCoworker={(id) => updateSections((state) => assignToSection(state, id, null))}
                       onToggle={
                         searching
@@ -3148,7 +3148,7 @@ function CoworkerSurface({
                 ) : (
                   <>
                     {(primary || manualPins.length > 0) && others.length > 0 ? (
-                      <div className="roster-section-label">Coworkers</div>
+                      <div className="roster-section-label">Bots</div>
                     ) : null}
                     {others.map((item) => renderCoworker(item, true))}
                   </>

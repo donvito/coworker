@@ -430,7 +430,7 @@ describe("team room", () => {
   it("summarizes the team, approvals and recent files in the rail", () => {
     const { open, props } = setup();
     const team = screen.getByRole("region", { name: "Your team" });
-    fireEvent.click(within(team).getByRole("button", { name: /Chat with team/ }));
+    fireEvent.click(within(team).getByRole("button", { name: /Chat with Bots/ }));
     expect(props.onChatWithTeam).toHaveBeenCalled();
 
     const files = screen.getByRole("region", { name: "Recent files" });
