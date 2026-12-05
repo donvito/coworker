@@ -18,7 +18,7 @@ AI agents for your work, running on your own computer.
 
 ![Ava recommending three keyboards, each with a product photo beside it](docs/images/search-images.png)
 
-![Ava showing a sales dashboard on the shared computer, with the live desktop in the Computer tab](docs/images/computer.png)
+![Ava creating a sales report PDF on the shared computer, open on the live desktop in the Computer tab](docs/images/computer.png)
 
 ## Why Coworker
 
