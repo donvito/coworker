@@ -364,7 +364,7 @@ async function loadConversationHistory(
   ]);
   const liveIds = liveToolCallIds(coworkerId, conversationId);
   const shownLiveToolCallIds = liveIds.length
-    ? await savedToolCallIds([...new Set(toolCalls.map((call) => call.taskId))], liveIds).catch(
+    ? await savedToolCallIds(toolCalls, liveIds).catch(
         () => new Set<string>(),
       )
     : new Set<string>();

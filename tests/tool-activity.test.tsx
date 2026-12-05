@@ -179,7 +179,17 @@ describe("mergeHistoryIntoLive", () => {
     const { createHash } = await import("node:crypto");
     const { savedToolCallIds } = await import("@renderer/lib/history-tool-messages");
     const expected = createHash("sha256").update("task-1\0call-9").digest("hex");
-    expect(await savedToolCallIds(["task-1"], ["call-9"])).toEqual(new Set([expected]));
+    const other = createHash("sha256").update("task-0\0call-1").digest("hex");
+    expect(
+      await savedToolCallIds(
+        [
+          { id: other, taskId: "task-0" },
+          { id: expected, taskId: "task-1" },
+          { id: "unrelated", taskId: "task-1" },
+        ],
+        ["call-9", "call-1"],
+      ),
+    ).toEqual(new Set([expected, other]));
   });
 
   it("leaves out calls already shown live", async () => {

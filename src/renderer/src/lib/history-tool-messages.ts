@@ -77,20 +77,39 @@ export function historyToolMessages(
 
 type AnyMessage = { id: string; role: string };
 
-/** Ids the gateway saves a live tool call under (`sha256(taskId + "\0" + toolCallId)`). */
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * The saved calls this surface streamed live. The gateway saves a call as
+ * `sha256(taskId + "\0" + toolCallId)`; live calls come from recent tasks, so
+ * tasks are checked newest first until every live call is found.
+ */
 export async function savedToolCallIds(
-  taskIds: readonly string[],
+  calls: readonly Pick<StoredToolCall, "id" | "taskId">[],
   liveToolCallIds: readonly string[],
 ): Promise<Set<string>> {
-  const pairs = taskIds.flatMap((taskId) => liveToolCallIds.map((id) => `${taskId}\0${id}`));
-  const digests = await Promise.all(
-    pairs.map((pair) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(pair))),
-  );
-  return new Set(
-    digests.map((digest) =>
-      [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join(""),
-    ),
-  );
+  const savedByTask = new Map<string, Set<string>>();
+  for (const call of calls) {
+    const ids = savedByTask.get(call.taskId);
+    if (ids) ids.add(call.id);
+    else savedByTask.set(call.taskId, new Set([call.id]));
+  }
+  const remaining = new Set(liveToolCallIds);
+  const found = new Set<string>();
+  for (const [taskId, saved] of [...savedByTask].reverse()) {
+    if (remaining.size === 0) break;
+    const candidates = [...remaining];
+    const hashes = await Promise.all(candidates.map((id) => sha256Hex(`${taskId}\0${id}`)));
+    hashes.forEach((hash, index) => {
+      if (!saved.has(hash)) return;
+      found.add(hash);
+      remaining.delete(candidates[index]!);
+    });
+  }
+  return found;
 }
 
 /**
