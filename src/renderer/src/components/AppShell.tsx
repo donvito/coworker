@@ -7,8 +7,8 @@ import { AppUpdatesProvider } from "../state/AppUpdatesProvider";
 import { AppUpdateSidebarButton } from "./AppUpdateSidebarButton";
 
 const navigation: Array<{ id: PageId; label: string; icon: IconName }> = [
-  { id: "home", label: "Home", icon: "home" },
-  { id: "coworkers", label: "Coworkers", icon: "people" },
+  { id: "home", label: "Dashboard", icon: "home" },
+  { id: "coworkers", label: "Bots", icon: "people" },
   { id: "files", label: "Files", icon: "file" },
   { id: "approvals", label: "Approvals", icon: "check" },
   { id: "schedules", label: "Schedules", icon: "clock" },
@@ -41,12 +41,11 @@ export function AppShell({
               <img className="brand-mark" src={appIcon} alt="" />
               <span>
                 <strong>Coworker</strong>
-                <small>AI Agents</small>
+                <small>Worker Bots</small>
               </span>
             </button>
 
             <nav className="primary-nav" aria-label="Main navigation">
-              <span className="nav-eyebrow">Your workspace</span>
               {navigation.map((item) => (
                 <button
                   key={item.id}

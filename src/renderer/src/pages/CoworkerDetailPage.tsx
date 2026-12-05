@@ -2,7 +2,12 @@ import { WorkspaceFiles } from "../components/WorkspaceFiles";
 import { CoworkerFolderAccess } from "../components/CoworkerFolderAccess";
 import { SidebarClock } from "../components/SidebarClock";
 import { hasConfiguredModel, modelNotConfiguredMessage } from "@shared/model-configuration";
-import { conversationAgent, selectedConversations, subscribeConversationEvents } from "../copilot/conversation-store";
+import {
+  conversationAgent,
+  liveToolCallIds,
+  selectedConversations,
+  subscribeConversationEvents,
+} from "../copilot/conversation-store";
 import {
   Fragment,
   useEffect,
@@ -11,7 +16,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { EventType, type ImageInputContent, type ToolMessage, type UserMessage } from "@ag-ui/core";
+import { EventType, type ImageInputContent, type ToolCall, type ToolMessage, type UserMessage } from "@ag-ui/core";
 import {
   UseAgentUpdate,
   useAgent,
@@ -30,12 +35,19 @@ import type {
   ModelEndpoint,
   Message as StoredMessage,
   Schedule,
+  ToolCall as StoredToolCall,
   Task,
   TaskImageAttachmentSummary,
   Skill,
 } from "@shared/contracts";
 import { isDiscussionPass } from "@shared/discussion";
 import { IpcCoworkerAgent } from "../copilot/IpcCoworkerAgent";
+import {
+  historyTaskId,
+  historyToolMessages,
+  isHistoryToolMessageId,
+  savedToolCallIds,
+} from "../lib/history-tool-messages";
 import {
   insertMention,
   mentionSuggestions as suggestMentions,
@@ -95,6 +107,7 @@ import { formatClockDateTime, formatClockTime } from "@shared/time";
 import { approvalPreviewRows, formatActionType } from "../lib/approval-preview";
 import {
   findRecoveredToolCallIds,
+  isApprovalPauseResult,
   parseToolResultStatus,
 } from "@shared/tool-result-status";
 import {
@@ -102,9 +115,10 @@ import {
   type LiveResponse,
   messageDayKey,
   messageDayLabel,
-  summarizeActivity,
   updateLiveResponses,
 } from "../lib/conversation-utils";
+import { ToolActivity } from "../components/ToolActivity";
+import { canonicalToolName, collectActivityRuns, type ToolStep } from "../lib/tool-activity";
 import {
   CopyTextButton,
   CoworkerAvatar,
@@ -217,6 +231,15 @@ function fileAsBase64(file: File): Promise<string> {
   });
 }
 
+/** Results a person wants to see without opening the activity log. */
+const outcomeToolNames = new Set([
+  "invoice.create",
+  "documents.export",
+  "schedules.create",
+  "email.send",
+  attachImagesToolName,
+]);
+
 function textFromMessageContent(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
@@ -324,6 +347,43 @@ function PersistedMessageImages({
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+async function loadConversationHistory(
+  coworkerId: string,
+  conversationId: string,
+): Promise<{
+  conversationId: string;
+  messages: StoredMessage[];
+  toolCalls: StoredToolCall[];
+  shownLiveToolCallIds: Set<string>;
+}> {
+  const [messages, toolCalls] = await Promise.all([
+    window.coworker.messages.listConversation(conversationId),
+    window.coworker.messages.listConversationToolCalls?.(conversationId).catch(() => []) ?? [],
+  ]);
+  const liveIds = liveToolCallIds(coworkerId, conversationId);
+  const shownLiveToolCallIds = liveIds.length
+    ? await savedToolCallIds(toolCalls, liveIds).catch(
+        () => new Set<string>(),
+      )
+    : new Set<string>();
+  return { conversationId, messages, toolCalls, shownLiveToolCallIds };
+}
+
+/** Interleaves saved tool activity with the stored chat by time. */
+function withHistoryToolMessages<M extends { id: string; createdAt: string }>(
+  messages: readonly M[],
+  history: ReturnType<typeof historyToolMessages>,
+): Array<Omit<M, "createdAt"> | ReturnType<typeof historyToolMessages>["messages"][number]> {
+  const timed = [
+    ...messages.map(({ createdAt, ...message }) => ({ time: createdAt, message })),
+    ...history.messages.map((message) => ({ time: history.times.get(message.id) ?? "", message })),
+  ];
+  return timed
+    .map((entry, index) => ({ ...entry, index }))
+    .sort((left, right) => left.time.localeCompare(right.time) || left.index - right.index)
+    .map(({ message }) => message);
 }
 
 export function mergeConversationMessages(
@@ -591,6 +651,8 @@ export function CoworkerDetailPage({
   const [loadedConversationHistory, setLoadedConversationHistory] = useState<{
     conversationId: string;
     messages: StoredMessage[];
+    toolCalls?: StoredToolCall[];
+    shownLiveToolCallIds?: Set<string>;
   } | null>(null);
   const [historyVersion, setHistoryVersion] = useState(0);
   const managingCoworker =
@@ -652,14 +714,10 @@ export function CoworkerDetailPage({
 
   useEffect(() => {
     let cancelled = false;
-    void window.coworker.messages
-      .listConversation(activeConversationId)
+    void loadConversationHistory(coworker.id, activeConversationId)
       .then((history) => {
         if (!cancelled) {
-          setLoadedConversationHistory({
-            conversationId: activeConversationId,
-            messages: history,
-          });
+          setLoadedConversationHistory(history);
           setHistoryVersion((version) => version + 1);
         }
       })
@@ -697,19 +755,33 @@ export function CoworkerDetailPage({
     onSelectCoworker(target);
   }
 
+  const historyTools = useMemo(
+    () =>
+      historyToolMessages(
+        loadedConversationHistory?.conversationId === displayConversationId
+          ? (loadedConversationHistory.toolCalls ?? [])
+          : [],
+        loadedConversationHistory?.shownLiveToolCallIds,
+      ),
+    [loadedConversationHistory, displayConversationId],
+  );
   const agent = useMemo(
     () =>
       conversationAgent(coworker.id, {
         agentId: coworker.id,
         description: `${coworker.name} · ${coworker.role}`,
         threadId: displayConversationId,
-        initialMessages: conversationMessages
-          .filter((message) => message.role === "user" || message.role === "assistant")
-          .map((message) => ({
-            id: message.id,
-            role: message.role as "user" | "assistant",
-            content: message.content,
-          })),
+        initialMessages: withHistoryToolMessages(
+          conversationMessages
+            .filter((message) => message.role === "user" || message.role === "assistant")
+            .map((message) => ({
+              id: message.id,
+              role: message.role as "user" | "assistant",
+              content: message.content,
+              createdAt: message.createdAt,
+            })),
+          historyTools,
+        ),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reseeded via historyVersion
     [coworker.id, displayConversationId, historyVersion],
@@ -741,18 +813,16 @@ export function CoworkerDetailPage({
   useEffect(() => {
     if (!conversationHistoryReady || agent.isStreaming) return;
     const agentVisibleCount = agent.messages.filter(
-      (message) => message.role === "user" || message.role === "assistant",
+      (message) =>
+        (message.role === "user" || message.role === "assistant") &&
+        !isHistoryToolMessageId(message.id),
     ).length;
     if (snapshotVisibleCount <= agentVisibleCount) return;
     let cancelled = false;
-    void window.coworker.messages
-      .listConversation(activeConversationId)
+    void loadConversationHistory(coworker.id, activeConversationId)
       .then((history) => {
         if (cancelled) return;
-        setLoadedConversationHistory({
-          conversationId: activeConversationId,
-          messages: history,
-        });
+        setLoadedConversationHistory(history);
         setHistoryVersion((version) => version + 1);
       })
       .catch(() => undefined);
@@ -806,6 +876,7 @@ export function CoworkerDetailPage({
             allMessages={messages}
             latestMessages={latestMessages}
             storedMessages={conversationMessages}
+            historyMessageTimes={historyTools.times}
             imageAttachments={imageAttachments}
           messageImages={messageImages}
             schedules={schedules}
@@ -1688,7 +1759,7 @@ export function CreateGroupChannelModal({
           />
         </label>
         <fieldset className="group-member-picker">
-          <legend>Coworkers</legend>
+          <legend>Bots</legend>
           {coworkers.map((coworker) => (
             <label key={coworker.id}>
               <input
@@ -1953,6 +2024,7 @@ function CoworkerSurface({
   allMessages,
   latestMessages,
   storedMessages,
+  historyMessageTimes,
   imageAttachments,
   messageImages = [],
   schedules,
@@ -1982,6 +2054,8 @@ function CoworkerSurface({
   allMessages: StoredMessage[];
   latestMessages: Map<string, StoredMessage>;
   storedMessages: StoredMessage[];
+  /** Times of tool activity rebuilt from saved tool calls. */
+  historyMessageTimes: ReadonlyMap<string, string>;
   imageAttachments: TaskImageAttachmentSummary[];
   messageImages?: MessageImageSet[];
   schedules: Schedule[];
@@ -2095,7 +2169,10 @@ function CoworkerSurface({
     [storedMessages],
   );
   const messageTimeFor = (messageId: string): string => {
-    let time = messageTimes.get(messageId) ?? liveMessageTimes.current.get(messageId);
+    let time =
+      messageTimes.get(messageId) ??
+      historyMessageTimes.get(messageId) ??
+      liveMessageTimes.current.get(messageId);
     if (!time) {
       time = new Date().toISOString();
       liveMessageTimes.current.set(messageId, time);
@@ -2134,6 +2211,100 @@ function CoworkerSurface({
     agent.messages,
     (result) => artifactTargetsFromResult(result).length > 0,
   );
+  const activityRuns = collectActivityRuns(agent.messages, {
+    toolCalls: (message): readonly ToolCall[] =>
+      message.role === "assistant" ? (message.toolCalls ?? []) : [],
+    hasVisibleContent: (message) =>
+      "content" in message &&
+      (textFromMessageContent(message.content).length > 0 ||
+        imagesFromMessageContent(message.content).length > 0),
+  });
+
+  /** The paused step's state once its approval card is decided. */
+  function approvalStepState(
+    toolCallId: string,
+    toolName: string,
+    taskId: string | undefined,
+    pausedAt: string,
+  ): ToolStep["state"] {
+    // Saved calls carry the approval's own tool call id; live ones match the
+    // first approval for this tool created after the run started.
+    const match = approvals.find((approval) => approval.toolCallId === toolCallId) ?? approvals
+      .filter(
+        (approval) =>
+          approval.actionType === toolName &&
+          (!taskId || approval.taskId === taskId) &&
+          approval.createdAt >= pausedAt,
+      )
+      .reduce<Approval | null>(
+        (first, approval) => (!first || approval.createdAt < first.createdAt ? approval : first),
+        null,
+      );
+    if (!match || match.status === "PENDING") return "approval";
+    return match.status === "REJECTED" || match.status === "EXPIRED" ? "skipped" : "done";
+  }
+
+  function renderActivityRun(
+    calls: readonly ToolCall[],
+    taskId: string | undefined,
+    startedAt: string,
+  ) {
+    const steps: ToolStep[] = [];
+    const outcomes: ToolCall[] = [];
+    for (const toolCall of calls) {
+      const toolMessage = agent.messages.find(
+        (candidate): candidate is ToolMessage =>
+          candidate.role === "tool" && candidate.toolCallId === toolCall.id,
+      );
+      const resultStatus = toolMessage ? parseToolResultStatus(toolMessage.content) : null;
+      const errored = Boolean(resultStatus?.isError);
+      const failed = errored && !recoveredToolCallIds.has(toolCall.id);
+      const name = canonicalToolName(toolCall.function.name);
+      const paused = Boolean(toolMessage && isApprovalPauseResult(toolMessage.content));
+      const approvalGated = paused || approvals.some((approval) => approval.toolCallId === toolCall.id);
+      const state: ToolStep["state"] = failed
+        ? "failed"
+        : errored
+          ? "retried"
+          : paused
+          ? approvalStepState(toolCall.id, name, taskId, startedAt)
+          : // A call with no result after the run ended was interrupted; don't spin forever.
+            toolMessage || !agent.isRunning
+            ? "done"
+            : "running";
+      steps.push({
+        id: toolCall.id,
+        name: toolCall.function.name,
+        arguments: toolCall.function.arguments,
+        state,
+        error: errored ? (resultStatus?.error ?? undefined) : undefined,
+      });
+      const keepVisible =
+        outcomeToolNames.has(name) ||
+        (name === "files.write" && artifactTargetsFromResult(toolMessage?.content).length > 0);
+      // A retried failure stays in the log only; its successful retry shows the card.
+      // A call that waited for approval shows its real outcome on the approval card.
+      if (keepVisible && !resultStatus?.isError && !approvalGated) {
+        outcomes.push(toolCall);
+      }
+    }
+    return (
+      <ToolActivity steps={steps}>
+        {outcomes.map((toolCall) => {
+          const toolMessage = agent.messages.find(
+            (candidate): candidate is ToolMessage =>
+              candidate.role === "tool" && candidate.toolCallId === toolCall.id,
+          );
+          const card = renderToolCall({ toolCall, toolMessage });
+          return card ? (
+            <div className="workroom-tool" key={toolCall.id}>
+              {card}
+            </div>
+          ) : null;
+        })}
+      </ToolActivity>
+    );
+  }
   const imageAttachmentsByTask = useMemo(() => {
     const grouped = new Map<string, TaskImageAttachmentSummary[]>();
     for (const attachment of imageAttachments) {
@@ -2962,7 +3133,7 @@ function CoworkerSurface({
             >
               <Icon name="back" />
             </button>
-            <h1>Team</h1>
+            <h1>Bots</h1>
           </span>
           <span className="conversation-roster-actions">
             <button
@@ -3133,8 +3304,8 @@ function CoworkerSurface({
                     <RosterSectionGroup
                       collapsed={!searching && sections.collapsed.includes(unassignedSectionKey)}
                       count={grouped.unassigned.length}
-                      emptyHint="Drag coworkers here to take them out of a group"
-                      label="Coworkers"
+                      emptyHint="Drag bots here to take them out of a group"
+                      label="Bots"
                       onDropCoworker={(id) => updateSections((state) => assignToSection(state, id, null))}
                       onToggle={
                         searching
@@ -3148,7 +3319,7 @@ function CoworkerSurface({
                 ) : (
                   <>
                     {(primary || manualPins.length > 0) && others.length > 0 ? (
-                      <div className="roster-section-label">Coworkers</div>
+                      <div className="roster-section-label">Bots</div>
                     ) : null}
                     {others.map((item) => renderCoworker(item, true))}
                   </>
@@ -3442,7 +3613,6 @@ function CoworkerSurface({
                     ? (imageAttachmentsByTask.get(storedMessage.taskId) ?? [])
                     : [];
                 const imageCount = inlineImages.length + persistedImages.length;
-                const toolCalls = message.role === "assistant" ? (message.toolCalls ?? []) : [];
                 // A request another coworker sent: name them instead of "You".
                 const peerAuthor =
                   message.role === "user" && storedMessage?.coworkerId ? storedMessage.authorName : null;
@@ -3457,6 +3627,9 @@ function CoworkerSurface({
                   collageImagesByMessage.get(message.id) ?? [],
                   `${shownContent}\n${originalReply ?? ""}`,
                 );
+                if (activityRuns.folded.has(message.id) && !content && imageCount === 0) {
+                  return <Fragment key={message.id}>{renderApprovalEntries(dueApprovals)}</Fragment>;
+                }
                 return (
                   <Fragment key={message.id}>
                     {renderApprovalEntries(dueApprovals)}
@@ -3520,54 +3693,13 @@ function CoworkerSurface({
                       </div>
                     ) : null}
                     </MessageImageGallery>
-                    {toolCalls.map((toolCall) => {
-                      const toolMessage = agent.messages.find(
-                        (candidate): candidate is ToolMessage =>
-                          candidate.role === "tool" && candidate.toolCallId === toolCall.id,
-                      );
-                      const resultStatus = toolMessage
-                        ? parseToolResultStatus(toolMessage.content)
-                        : null;
-                      return (
-                        <div className="workroom-tool" key={toolCall.id}>
-                          {resultStatus?.isError ? recoveredToolCallIds.has(toolCall.id) ? (
-                            <details className="tool-card conversation-tool-card">
-                              <summary>
-                                <span className="tool-card-icon">
-                                  <Icon name="check" />
-                                </span>
-                                <span>
-                                  <small>Succeeded after retry</small>
-                                  <strong>{toolCall.function.name}</strong>
-                                </span>
-                              </summary>
-                              <span>Previous error: {resultStatus.error}</span>
-                            </details>
-                          ) : (
-                            <div className="tool-card conversation-tool-card">
-                              <span className="tool-card-icon">
-                                <Icon name="tool" />
-                              </span>
-                              <span>
-                                <small>Tool failed</small>
-                                <strong>{toolCall.function.name}</strong>
-                                <span>{resultStatus.error}</span>
-                              </span>
-                            </div>
-                          ) : renderToolCall({ toolCall, toolMessage }) ?? (
-                            <div className="tool-card conversation-tool-card">
-                              <span className="tool-card-icon">
-                                <Icon name="settings" />
-                              </span>
-                              <span>
-                                <small>{toolMessage ? "Tool result received" : "Using controlled tool"}</small>
-                                <strong>{toolCall.function.name}</strong>
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                    {activityRuns.runs.has(message.id)
+                      ? renderActivityRun(
+                          activityRuns.runs.get(message.id) ?? [],
+                          storedMessage?.taskId ?? historyTaskId(message.id),
+                          messageTimeFor(message.id),
+                        )
+                      : null}
                       {content || imageCount > 0 ? (
                         <small className="workroom-message-meta">
                           {message.role === "assistant" ? coworker.name : (peerAuthor ?? "You")} ·{" "}
@@ -3611,20 +3743,15 @@ function CoworkerSurface({
                     <MessageImageCollage images={liveImages.collage} />
                   ) : null}
                   <div className="workroom-bubble">
-                    {response.activity && (() => {
-                      const { earlierSteps, groups } = summarizeActivity(response.activity);
-                      return (
-                        <div className="muted">
-                          {earlierSteps > 0 ? <div>✓ {earlierSteps} earlier {earlierSteps === 1 ? "step" : "steps"}</div> : null}
-                          {groups.map((group, index) => (
-                            <div key={index}>
-                              {group.done ? "✓" : "…"} {group.name}
-                              {group.count > 1 ? ` ×${group.count}` : ""}
-                            </div>
-                          ))}
-                        </div>
-                      );
-                    })()}
+                    {response.activity ? (
+                      <ToolActivity
+                        steps={Object.entries(response.activity).map(([id, step]) => ({
+                          id,
+                          name: step.name,
+                          state: step.done ? "done" : "running",
+                        }))}
+                      />
+                    ) : null}
                     {response.content && !agent.messages.some(message => message.id === response.messageId) ? (
                       <span className="workroom-message-text">
                         <ChatMarkdown artifacts={artifacts}>{response.content}</ChatMarkdown>

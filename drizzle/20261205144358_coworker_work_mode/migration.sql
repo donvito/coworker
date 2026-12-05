@@ -1,0 +1,1 @@
+ALTER TABLE `coworkers` ADD `work_mode` text DEFAULT 'local' NOT NULL;

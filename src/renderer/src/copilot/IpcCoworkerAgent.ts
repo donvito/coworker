@@ -8,8 +8,14 @@ import {
   type RunAgentInput,
 } from "@ag-ui/client";
 import { Observable } from "rxjs";
+import { isHistoryToolMessageId } from "../lib/history-tool-messages";
 
-function compactImageHistory(input: RunAgentInput): RunAgentInput {
+function compactImageHistory(fullInput: RunAgentInput): RunAgentInput {
+  // Activity rebuilt from saved tool calls is display-only.
+  const input = {
+    ...fullInput,
+    messages: fullInput.messages.filter((message) => !isHistoryToolMessageId(message.id)),
+  };
   let latestUserIndex = -1;
   for (let index = input.messages.length - 1; index >= 0; index -= 1) {
     if (input.messages[index]?.role === "user") {

@@ -431,7 +431,7 @@ describe("Coworkers navigation", () => {
     );
 
     await renderApp();
-    fireEvent.click(within(mainNavigation()!).getByRole("button", { name: "Coworkers" }));
+    fireEvent.click(within(mainNavigation()!).getByRole("button", { name: "Bots" }));
     await vi.waitFor(() => expect(listConversation).toHaveBeenCalledWith("coworker:bea"));
     expect(mainNavigation()).toBeNull();
     cleanup();
@@ -443,7 +443,7 @@ describe("Coworkers navigation", () => {
     listConversation.mockClear();
 
     await renderApp();
-    fireEvent.click(within(mainNavigation()!).getByRole("button", { name: "Coworkers" }));
+    fireEvent.click(within(mainNavigation()!).getByRole("button", { name: "Bots" }));
     await vi.waitFor(() => expect(listConversation).toHaveBeenCalledWith("coworker:ava"));
     expect(listConversation).not.toHaveBeenCalledWith("coworker:bea");
     window.localStorage.removeItem("last-opened-coworker");
@@ -453,7 +453,7 @@ describe("Coworkers navigation", () => {
     window.localStorage.removeItem("last-opened-coworker");
     const { listConversation } = mockWorkroom([coworker("ava", "Ava")]);
     await renderApp();
-    fireEvent.click(screen.getByRole("button", { name: /Chat with team/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Chat with Bots/ }));
     await vi.waitFor(() => expect(listConversation).toHaveBeenCalledWith("coworker:ava"));
     expect(mainNavigation()).toBeNull();
   });
@@ -486,7 +486,7 @@ describe("Coworkers navigation", () => {
     Object.defineProperty(window, "coworker", { configurable: true, value: api("") });
 
     await renderApp();
-    fireEvent.click(screen.getByRole("button", { name: /Chat with team/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Chat with Bots/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
     expect(mainNavigation()).toBeTruthy();

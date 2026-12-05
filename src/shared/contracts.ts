@@ -139,6 +139,9 @@ export interface SharedFolder {
   alias: string;
 }
 
+/** Where a coworker does hands-on work by default. */
+export type CoworkerWorkMode = "local" | "computer";
+
 export interface Coworker {
   id: string;
   name: string;
@@ -162,6 +165,8 @@ export interface Coworker {
   enabledSkillIds: string[];
   policies: Record<string, ToolPolicy>;
   sharedFolders: SharedFolder[];
+  /** "computer" points hands-on work at the shared computer; unset means local. */
+  workMode?: CoworkerWorkMode;
   createdAt: string;
   updatedAt: string;
 }
@@ -201,6 +206,7 @@ export interface UpdateCoworkerInput {
   policies?: Record<string, ToolPolicy>;
   sharedFolderPaths?: string[];
   sharedFolderGrants?: Array<{ path: string; access: "read" | "read-write"; defaultOutput?: boolean }>;
+  workMode?: CoworkerWorkMode;
 }
 
 export interface Task {
@@ -222,6 +228,8 @@ export interface Task {
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;
+  /** Where the coworker was set to work when this task was created. */
+  workMode?: CoworkerWorkMode;
   /** Set (in app snapshots) when this task reports back another coworker's work. */
   replyFromCoworkerId?: string | null;
   /** Set (in app snapshots) when this task is delegated work; the thread that asked for it. */
@@ -709,6 +717,7 @@ export interface DesktopApi {
   messages: {
     list(coworkerId: string, taskId?: string): Promise<Message[]>;
     listConversation(conversationId: string): Promise<Message[]>;
+    listConversationToolCalls(conversationId: string): Promise<ToolCall[]>;
   };
   approvals: {
     list(status?: ApprovalStatus): Promise<Approval[]>;

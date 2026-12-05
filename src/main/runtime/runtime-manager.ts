@@ -15,7 +15,7 @@ import type {
 } from "./protocol";
 import type { ProviderErrorSink } from "./provider-error-logger";
 import { loadWorkspaceContext } from "@main/tools/workspace-text";
-import { requestContextForTask } from "@shared/request-context";
+import { requestContextForTask, sharedComputerWorkModeNote } from "@shared/request-context";
 import { messagingCandidates } from "@main/integrations/integration-selection";
 import { hasConfiguredModel, modelNotConfiguredMessage } from "@shared/model-configuration";
 
@@ -428,6 +428,9 @@ export class CoworkerRuntimeManager {
         input: task.input,
         requestContext: {
           ...requestContextForTask(task),
+          ...(task.workMode === "computer"
+            ? { workMode: "shared-computer" as const, workModeNote: sharedComputerWorkModeNote }
+            : {}),
           ...(coworker.isPrimary
             ? {
                 isPrimaryCoworker: true,

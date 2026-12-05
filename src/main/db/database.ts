@@ -144,6 +144,7 @@ function coworkerFromRow(row: typeof coworkers.$inferSelect): Coworker {
     enabledSkillIds: [],
     policies: parseJson<Coworker["policies"]>(row.policiesJson, {}),
     sharedFolders: parseJson<Coworker["sharedFolders"]>(row.sharedFoldersJson, []).map(folder => ({ ...folder, id: folder.id ?? folderId(folder.path), access: folder.access ?? "read" })),
+    workMode: row.workMode === "computer" ? "computer" : "local",
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -182,6 +183,7 @@ function taskFromRow(row: typeof tasks.$inferSelect): Task {
     createdAt: row.createdAt,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
+    workMode: row.workMode === "computer" ? "computer" : "local",
   };
 }
 
@@ -1077,6 +1079,7 @@ export class CoworkerDatabase {
     if (input.enabledTools !== undefined) patch.enabledToolsJson = json(input.enabledTools);
     if (input.policies !== undefined) patch.policiesJson = json(input.policies);
     if (input.sharedFolders !== undefined) patch.sharedFoldersJson = json(input.sharedFolders);
+    if (input.workMode !== undefined) patch.workMode = input.workMode;
     // Single-primary invariant: promoting one coworker demotes the rest atomically.
     this.transaction(() => {
       if (input.isPrimary === true) {
@@ -1286,7 +1289,7 @@ export class CoworkerDatabase {
   }
 
   createTask(input: CreateTaskInput, id = randomUUID()): Task {
-    this.getCoworker(input.coworkerId);
+    const coworker = this.getCoworker(input.coworkerId);
     const timestamp = now();
     const runId = input.runId ?? randomUUID();
     const threadId = input.threadId ?? `coworker:${input.coworkerId}`;
@@ -1335,6 +1338,7 @@ export class CoworkerDatabase {
         source: input.source ?? "manual",
         priority: input.priority ?? 0,
         createdAt: timestamp,
+        workMode: coworker.workMode ?? "local",
       })
       .run();
     if (input.persistUserMessage !== false) {
@@ -1761,6 +1765,17 @@ export class CoworkerDatabase {
           .all()
       : this.database.select().from(toolCalls).orderBy(asc(toolCalls.createdAt)).all();
     return rows.map(toolCallFromRow);
+  }
+
+  listConversationToolCalls(conversationId: string): ToolCall[] {
+    return this.database
+      .select({ toolCall: toolCalls })
+      .from(toolCalls)
+      .innerJoin(tasks, eq(tasks.id, toolCalls.taskId))
+      .where(eq(tasks.threadId, conversationId))
+      .orderBy(asc(toolCalls.createdAt))
+      .all()
+      .map((row) => toolCallFromRow(row.toolCall));
   }
 
   listCompletedToolCalls(toolName: string): ToolCall[] {
