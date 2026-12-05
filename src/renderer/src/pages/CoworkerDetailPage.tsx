@@ -2154,7 +2154,16 @@ function CoworkerSurface({
         imagesFromMessageContent(message.content).length > 0),
   });
 
-  function renderActivityRun(calls: readonly ToolCall[]) {
+  /** The paused step's state once its approval card is decided. */
+  function approvalStepState(toolName: string, taskId: string | undefined): ToolStep["state"] {
+    const latest = approvals
+      .filter((approval) => approval.actionType === toolName && (!taskId || approval.taskId === taskId))
+      .reduce<Approval | null>((last, approval) => (!last || approval.createdAt > last.createdAt ? approval : last), null);
+    if (!latest || latest.status === "PENDING") return "approval";
+    return latest.status === "REJECTED" || latest.status === "EXPIRED" ? "skipped" : "done";
+  }
+
+  function renderActivityRun(calls: readonly ToolCall[], taskId: string | undefined) {
     const steps: ToolStep[] = [];
     const outcomes: ToolCall[] = [];
     for (const toolCall of calls) {
@@ -2172,7 +2181,7 @@ function CoworkerSurface({
         state: failed
           ? "failed"
           : toolMessage && isApprovalPauseResult(toolMessage.content)
-            ? "approval"
+            ? approvalStepState(canonicalToolName(toolCall.function.name), taskId)
             : toolMessage || !agent.isRunning
               ? "done"
               : "running",
@@ -3593,7 +3602,7 @@ function CoworkerSurface({
                     ) : null}
                     </MessageImageGallery>
                     {activityRuns.runs.has(message.id)
-                      ? renderActivityRun(activityRuns.runs.get(message.id) ?? [])
+                      ? renderActivityRun(activityRuns.runs.get(message.id) ?? [], storedMessage?.taskId ?? undefined)
                       : null}
                       {content || imageCount > 0 ? (
                         <small className="workroom-message-meta">

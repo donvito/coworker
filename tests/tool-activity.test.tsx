@@ -51,6 +51,7 @@ describe("tool activity copy", () => {
     expect(summary.headline).toBe("Waiting for your approval: sending an email");
     expect(summary.running).toBe(false);
     expect(stepLabel({ name: "files.write", state: "failed" })).toBe("Couldn't finish: writing a file");
+    expect(stepLabel({ name: "email.send", state: "skipped" })).toBe("Skipped: sending an email");
     expect(isApprovalPauseResult(approvalPauseText("email.send"))).toBe(true);
     expect(isApprovalPauseResult("Email sent")).toBe(false);
   });

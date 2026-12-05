@@ -11876,3 +11876,7 @@ button.message-image-card:focus-visible {
 .tool-activity-step-approval {
   color: var(--ember);
 }
+
+.tool-activity-step-skipped {
+  color: var(--ink-soft);
+}
