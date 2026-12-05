@@ -136,3 +136,35 @@ describe("historyToolMessages", () => {
     expect(isHistoryToolMessageId("m1")).toBe(false);
   });
 });
+
+describe("mergeHistoryIntoLive", () => {
+  it("places saved activity before its reply, refreshes it, and skips calls already shown live", async () => {
+    const { mergeHistoryIntoLive } = await import("@renderer/lib/history-tool-messages");
+    const call = (id: string, name: string, args: string) => ({ id, type: "function" as const, function: { name, arguments: args } });
+    const live = [
+      { id: "u1", role: "user" },
+      { id: "a-live", role: "assistant", toolCalls: [call("x1", "files_read", '{"path":"a","n":1}')] },
+      { id: "r-live", role: "tool", toolCallId: "x1" },
+      { id: "a1", role: "assistant" },
+      { id: "history-result:old", role: "tool", toolCallId: "old", content: "stale" },
+    ];
+    const initial = [
+      { id: "u1", role: "user" },
+      { id: "history-task:t1", role: "assistant", toolCalls: [call("s1", "files.read", '{"n":1,"path":"a"}')] },
+      { id: "history-result:s1", role: "tool", toolCallId: "s1" },
+      { id: "a1", role: "assistant" },
+      { id: "history-task:t2", role: "assistant", toolCalls: [call("s2", "web.search", "{}")] },
+      { id: "history-result:s2", role: "tool", toolCallId: "s2" },
+      { id: "a2", role: "assistant" },
+    ];
+    expect(mergeHistoryIntoLive(live, initial).map((message) => message.id)).toEqual([
+      "u1",
+      "a-live",
+      "r-live",
+      "a1",
+      "history-task:t2",
+      "history-result:s2",
+      "a2",
+    ]);
+  });
+});

@@ -37,7 +37,7 @@ import type {
 } from "@shared/contracts";
 import { isDiscussionPass } from "@shared/discussion";
 import { IpcCoworkerAgent } from "../copilot/IpcCoworkerAgent";
-import { historyTaskId, historyToolMessages } from "../lib/history-tool-messages";
+import { historyTaskId, historyToolMessages, isHistoryToolMessageId } from "../lib/history-tool-messages";
 import {
   insertMention,
   mentionSuggestions as suggestMentions,
@@ -791,7 +791,9 @@ export function CoworkerDetailPage({
   useEffect(() => {
     if (!conversationHistoryReady || agent.isStreaming) return;
     const agentVisibleCount = agent.messages.filter(
-      (message) => message.role === "user" || message.role === "assistant",
+      (message) =>
+        (message.role === "user" || message.role === "assistant") &&
+        !isHistoryToolMessageId(message.id),
     ).length;
     if (snapshotVisibleCount <= agentVisibleCount) return;
     let cancelled = false;
@@ -2236,6 +2238,7 @@ function CoworkerSurface({
       const failed = Boolean(resultStatus?.isError) && !recoveredToolCallIds.has(toolCall.id);
       const name = canonicalToolName(toolCall.function.name);
       const paused = Boolean(toolMessage && isApprovalPauseResult(toolMessage.content));
+      const approvalGated = paused || approvals.some((approval) => approval.toolCallId === toolCall.id);
       const state: ToolStep["state"] = failed
         ? "failed"
         : paused
@@ -2255,8 +2258,8 @@ function CoworkerSurface({
         outcomeToolNames.has(name) ||
         (name === "files.write" && artifactTargetsFromResult(toolMessage?.content).length > 0);
       // A retried failure stays in the log only; its successful retry shows the card.
-      // A paused call's result is only the pause notice; its approval card shows the real outcome.
-      if (keepVisible && !resultStatus?.isError && !paused) {
+      // A call that waited for approval shows its real outcome on the approval card.
+      if (keepVisible && !resultStatus?.isError && !approvalGated) {
         outcomes.push(toolCall);
       }
     }

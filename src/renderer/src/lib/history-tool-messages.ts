@@ -71,3 +71,75 @@ export function historyToolMessages(
   }
   return { messages, times };
 }
+
+type AnyMessage = { id: string; role: string; toolCalls?: ReadonlyArray<{ function: { name: string; arguments: string } }>; toolCallId?: string };
+
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stable((value as Record<string, unknown>)[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+function callSignature(call: { function: { name: string; arguments: string } }): string {
+  let args: unknown = call.function.arguments;
+  try {
+    args = JSON.parse(call.function.arguments);
+  } catch {
+    // Keep unparsable arguments as text.
+  }
+  return `${call.function.name.replace(/_/g, ".")}\0${stable(args)}`;
+}
+
+/**
+ * Reseeds a cached chat with freshly loaded history: saved activity replaces
+ * earlier saved activity, is dropped where the same calls were already shown
+ * live, and sits before the stored message that followed it.
+ */
+export function mergeHistoryIntoLive<M extends AnyMessage>(live: readonly M[], initial: readonly M[]): M[] {
+  const base = live.filter((message) => !isHistoryToolMessageId(message.id));
+  const liveCalls = new Map<string, number>();
+  for (const message of base) {
+    for (const call of message.toolCalls ?? []) {
+      const signature = callSignature(call);
+      liveCalls.set(signature, (liveCalls.get(signature) ?? 0) + 1);
+    }
+  }
+  const shownLive = new Set<string>();
+  for (const message of initial) {
+    if (!message.id.startsWith(taskPrefix) || !message.toolCalls?.length) continue;
+    const signatures = message.toolCalls.map(callSignature);
+    const needed = new Map<string, number>();
+    for (const signature of signatures) needed.set(signature, (needed.get(signature) ?? 0) + 1);
+    if ([...needed].every(([signature, count]) => (liveCalls.get(signature) ?? 0) >= count)) {
+      for (const [signature, count] of needed) liveCalls.set(signature, liveCalls.get(signature)! - count);
+      shownLive.add(message.id);
+    }
+  }
+  const skippedCallIds = new Set(
+    initial
+      .filter((message) => shownLive.has(message.id))
+      .flatMap((message) => (message.toolCalls ?? []).map((call) => (call as { id?: string }).id)),
+  );
+  const known = new Set(base.map((message) => message.id));
+  const before = new Map<string, M[]>();
+  const leftover: M[] = [];
+  let pending: M[] = [];
+  for (const message of initial) {
+    if (isHistoryToolMessageId(message.id)) {
+      if (shownLive.has(message.id) || (message.toolCallId && skippedCallIds.has(message.toolCallId))) continue;
+      pending.push(message);
+    } else if (known.has(message.id)) {
+      if (pending.length) before.set(message.id, pending);
+      pending = [];
+    } else {
+      leftover.push(...pending, message);
+      pending = [];
+    }
+  }
+  return [...base.flatMap((message) => [...(before.get(message.id) ?? []), message]), ...leftover, ...pending];
+}
