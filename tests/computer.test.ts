@@ -133,6 +133,7 @@ describe("computer-use skill", () => {
     expect(skill.description).toMatch(/your own computer/);
     expect(skill.description).toMatch(/workMode "shared-computer"/);
     expect(skill.content).toMatch(/Ask first/);
+    expect(skill.description).toMatch(/"my computer"/);
     expect(defaultEnabledBundledSkillNames.has(skill.name)).toBe(false);
     const tools = toolNamesForSkills([skill]);
     expect(tools).toContain("computer.start_session");
