@@ -84,7 +84,7 @@ export function CoworkersPage({
   return (
     <div className="page coworkers-page">
       <PageHeader
-        eyebrow="Team"
+        eyebrow="Worker Bots"
         title="Bots"
         description="Each coworker has an independent runtime, workspace, and one focused task queue."
         action={
